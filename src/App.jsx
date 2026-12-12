@@ -862,7 +862,7 @@ export default function App() {
   if (booting) return <div style={S.shell}><div style={{...S.phone,display:'flex',alignItems:'center',justifyContent:'center'}}><div style={{textAlign:'center'}}><div style={{fontSize:48}}>🥤</div><div style={{color:'#888',marginTop:10}}>로딩 중...</div>{slowBoot&&<div style={{marginTop:14,fontSize:13,color:'#666',lineHeight:1.6}}>인터넷 연결이 느려요. 잠시만 기다려 주세요.<br/><button onClick={()=>window.location.reload()} style={{marginTop:10,padding:'8px 18px',border:'none',borderRadius:18,background:P,color:'#fff',fontSize:13,fontWeight:700,cursor:'pointer'}}>다시 시도</button></div>}</div></div></div>;
   if (settings.quizEnabled && !quizPassed) return <div style={S.shell}><div style={S.phone}><QuizConsentScreen title={settings.quizTitle} questions={settings.quizQuestions} consentText={settings.consentText} onPass={()=>{ setQuizPassedStore(); setQuizPassed(true); }} /></div></div>;
   if (!userName) return <div style={S.shell}><div style={S.phone}><LoginScreen onLogin={handleLogin} /></div></div>;
-  if (successOrder) return <div style={S.shell}><div style={S.phone}><OrderSuccessScreen order={successOrder} xmas={xmas} onDone={()=>{setSuccessOrder(null);setScreen("home");}} /></div></div>;
+  if (successOrder) return <div style={S.shell}><div style={S.phone}><OrderSuccessScreen order={successOrder} xmas={xmas} snow={settings.xmasSnow !== false && !snowOff} onDone={()=>{setSuccessOrder(null);setScreen("home");}} /></div></div>;
 
   return (
     <div style={S.shell}>
@@ -1412,12 +1412,35 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
 }
 
 // ─── ORDER SUCCESS ────────────────────────────────────────────
-function OrderSuccessScreen({ order, onDone, xmas=false }) {
+function OrderSuccessScreen({ order, onDone, xmas=false, snow=true }) {
+  if (xmas) return (
+    <div style={{flex:1,position:'relative',overflow:'hidden',display:'flex',flexDirection:'column',background:'linear-gradient(180deg,#0e1f42 0%,#1b3766 55%,#2d5488 100%)'}}>
+      <XmasGarland />
+      <XmasVillage />
+      {snow && <Snowfall count={40} />}
+      <div style={{flex:1,overflowY:'auto',position:'relative',zIndex:1,display:'flex',flexDirection:'column',alignItems:'center',padding:'34px 24px 150px'}}>
+        <XmasSuccessArt />
+        <div style={{fontSize:30,fontWeight:800,color:'#fff',marginTop:4,textShadow:'0 2px 12px rgba(255,213,74,0.45)'}}>주문 완료!</div>
+        <div style={{fontSize:16,fontWeight:800,color:'#ffd54a',marginTop:4}}>Merry Christmas 🎄</div>
+        <div style={{fontSize:13,color:'rgba(255,255,255,0.8)',marginTop:6,marginBottom:20}}>주문이 성공적으로 접수되었습니다</div>
+        <div style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.22)',borderTop:'3px solid rgba(255,255,255,0.85)',borderRadius:18,padding:'16px 20px',width:'100%',boxSizing:'border-box',marginBottom:20}}>
+          <div style={{color:'#ffd54a',fontSize:12,marginBottom:10,fontWeight:700}}>🎁 주문 요약</div>
+          <div style={{color:'#fff',fontSize:14,marginBottom:4}}>📍 {order.location}</div>
+          <div style={{color:'#fff',fontSize:14,marginBottom:order.extraRequest?4:14}}>📅 {cleanLabel(order.deliveryLabel)} {order.deliveryTime}</div>
+          {order.extraRequest&&<div style={{color:'rgba(255,255,255,0.8)',fontSize:13,marginBottom:14}}>📝 {order.extraRequest}</div>}
+          <div style={{borderTop:'1px solid rgba(255,255,255,0.2)',paddingTop:12}}>
+            {order.items.map((item,i)=><div key={i} style={{color:'rgba(255,255,255,0.92)',fontSize:13,marginBottom:5}}>• {item.name} ({item.size}) ×{item.qty} — {fmt(item.price)}</div>)}
+            <div style={{color:'#fff',fontSize:17,fontWeight:800,textAlign:'right',marginTop:10}}>{fmt(order.totalPrice)}</div>
+          </div>
+        </div>
+        <button onClick={onDone} style={{width:'100%',height:50,borderRadius:25,border:'none',background:'linear-gradient(135deg,#d32f2f,#b3202a)',color:'#fff',fontSize:16,fontWeight:800,cursor:'pointer',boxShadow:'0 4px 14px rgba(0,0,0,0.3)'}}>🎄 홈으로 가기</button>
+      </div>
+    </div>
+  );
   return (
     <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',background:`linear-gradient(160deg,${P} 0%,${PGRAD} 100%)`,padding:'32px 24px'}}>
-      {xmas ? <XmasSuccessArt /> : <div style={{fontSize:72}}>🎉</div>}
+      <div style={{fontSize:72}}>🎉</div>
       <div style={{fontSize:30,fontWeight:800,color:'#fff',marginTop:12}}>주문 완료!</div>
-      {xmas && <div style={{fontSize:15,fontWeight:700,color:'#ffd54a',marginTop:4}}>Merry Christmas 🎄</div>}
       <div style={{fontSize:14,color:'rgba(255,255,255,0.8)',marginTop:6,marginBottom:24}}>주문이 성공적으로 접수되었습니다</div>
       <div style={{background:'rgba(255,255,255,0.15)',borderRadius:18,padding:'18px 20px',width:'100%',marginBottom:24}}>
         <div style={{color:'rgba(255,255,255,0.7)',fontSize:12,marginBottom:10,fontWeight:600}}>주문 요약</div>

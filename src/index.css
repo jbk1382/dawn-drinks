@@ -149,7 +149,7 @@ body {
   0%,100% { transform: rotate(0); } 20% { transform: rotate(-6deg); } 40% { transform: rotate(6deg); }
   60% { transform: rotate(-4deg); } 80% { transform: rotate(3deg); }
 }
-@keyframes xm-lid { to { transform: translate(-14px,-22px) rotate(-28deg); } }
+@keyframes xm-lid { to { transform: translate(-46px,4px) rotate(-38deg); } }
 @keyframes xm-rise { from { opacity: 0; transform: translateY(40px) scale(0.4); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes xm-pop {
   0% { opacity: 0; transform: translate(0,0) scale(0.3); }

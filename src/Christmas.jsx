@@ -310,23 +310,27 @@ export function XmasIntro({ onDone, schoolName = 'Cafe Daun' }) {
   );
 }
 
-// ─── 🎁 주문 완료 화면 위 장식 (선물 상자 열리며 별이 튀어나옴) ────
+// ─── 🎁 주문 완료 화면 장식: 빨간 선물 상자가 흔들리다 열리고, 트리가 솟아오르며 별이 터짐 ───
 export function XmasSuccessArt() {
   return (
-    <svg viewBox="0 0 120 110" width="120" height="110" aria-hidden="true" style={{ overflow: 'visible' }}>
-      {[[-34, -44, '#ffd54a'], [30, -50, '#fff'], [-12, -62, '#7dff6a'], [16, -64, '#ff8af0'], [40, -24, '#4dd2ff'], [-42, -18, '#fff']].map(([dx, dy, c], i) => (
-        <g key={i} className="xm-pop" style={{ '--dx': `${dx}px`, '--dy': `${dy}px`, animationDelay: `${0.55 + i * 0.06}s` }}>
-          <path transform="translate(60 62) scale(0.8)" d="M0 -9 L2.6 -3 L9 -2.6 L4 1.6 L5.6 8 L0 4.6 L-5.6 8 L-4 1.6 L-9 -2.6 L-2.6 -3 Z" fill={c} />
+    <svg viewBox="0 0 200 200" width="190" height="190" aria-hidden="true" style={{ overflow: 'visible' }}>
+      <defs><radialGradient id="xmGlow2"><stop offset="0" stopColor="rgba(255,225,120,0.8)" /><stop offset="1" stopColor="rgba(255,225,120,0)" /></radialGradient></defs>
+      <circle className="xm-glow" style={{ animationDelay: '0.7s' }} cx="100" cy="95" r="88" fill="url(#xmGlow2)" />
+      {[[-62, -66, '#ffd54a'], [58, -76, '#ff8af0'], [-30, -98, '#4dd2ff'], [34, -102, '#7dff6a'], [0, -118, '#fff'], [72, -30, '#ffd54a'], [-74, -26, '#fff']].map(([dx, dy, c], i) => (
+        <g key={i} className="xm-pop" style={{ '--dx': `${dx}px`, '--dy': `${dy}px`, animationDelay: `${0.75 + i * 0.07}s` }}>
+          <path transform="translate(100 120) scale(0.9)" d="M0 -9 L2.6 -3 L9 -2.6 L4 1.6 L5.6 8 L0 4.6 L-5.6 8 L-4 1.6 L-9 -2.6 L-2.6 -3 Z" fill={c} />
         </g>
       ))}
-      <g className="xm-box-shake">
-        <rect x="30" y="62" width="60" height="44" rx="4" fill="#fff" />
-        <rect x="55" y="62" width="10" height="44" fill="#ffd54a" />
+      <g className="xm-rise" style={{ animationDelay: '0.8s' }}><Tree x={100} y={92} s={1.35} /></g>
+      <g className="xm-box-shake" style={{ animationDelay: '0s' }}>
+        <rect x="62" y="120" width="76" height="56" rx="4" fill="#c62828" />
+        <rect x="94" y="120" width="12" height="56" fill="#ffd54a" />
+        <rect x="62" y="142" width="76" height="10" fill="#ffd54a" opacity="0.9" />
       </g>
-      <g className="xm-lid" style={{ animationDelay: '0.15s' }}>
-        <rect x="25" y="50" width="70" height="14" rx="3" fill="#ffe0e0" />
-        <rect x="55" y="50" width="10" height="14" fill="#ffd54a" />
-        <path d="M60 50 c-12 -14 -24 -3 0 0 c12 -14 24 -3 0 0" fill="none" stroke="#ffd54a" strokeWidth="4" strokeLinecap="round" />
+      <g className="xm-lid" style={{ animationDelay: '0.6s' }}>
+        <rect x="56" y="106" width="88" height="16" rx="3" fill="#e53935" />
+        <rect x="94" y="106" width="12" height="16" fill="#ffe57a" />
+        <path d="M100 106 c-16 -18 -30 -4 0 0 c16 -18 30 -4 0 0" fill="none" stroke="#ffe57a" strokeWidth="5" strokeLinecap="round" />
       </g>
     </svg>
   );
