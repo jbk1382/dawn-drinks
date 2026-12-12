@@ -5,6 +5,8 @@ import React from 'react';
 
 import { BannerFx, BannerFxSettings } from './BannerFx';
 import { BannerDrink, BannerDrinkPicker } from './BannerDrink';
+import { Snowfall, XmasBannerScene, XmasMug, XmasIntro, XmasSuccessArt, XmasSettings } from './Christmas';
+import { XMAS_DEFAULTS, XMAS_THEME, xmasActive, xmasDaysLeft, useSnowPref, shouldShowXmasIntro } from './christmasUtils';
 
 let P = "#1a7a4a";
 let PLIGHT = "#f0faf4";
@@ -588,6 +590,7 @@ const INIT_DRINKS = [
 const DEFAULT_BLOCKED=['12:00','12:10','12:20'];
 const INIT_DH = {0:{enabled:false,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},1:{enabled:true,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},2:{enabled:true,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},3:{enabled:true,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},4:{enabled:true,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},5:{enabled:true,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED},6:{enabled:false,start:"10:30",end:"14:30",blockedSlots:DEFAULT_BLOCKED}};
 const INIT_SETTINGS = {
+  ...XMAS_DEFAULTS,
   school: { name: "다운고등학교", icon: "🏫", nameColor: '', fontId: 'noto' },
   themeId: 'green',
   banner: { headline: "음료를 주문하세요 🍹", subtext: "매일 신선하게 준비됩니다", image: "", serviceLabel: "음료 주문 서비스", serviceLabelStyle:{size:12,color:'',bold:false,italic:false,underline:false}, headlineStyle:{size:22,color:'',bold:true,italic:false,underline:false}, subtextStyle:{size:13,color:'',bold:false,italic:false,underline:false} },
@@ -644,6 +647,8 @@ export default function App() {
   const [adminLoginModal, setAdminLoginModal] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [missionOpen, setMissionOpen] = useState(false);
+  const [snowOff, toggleSnow] = useSnowPref();
+  const [showIntro, setShowIntro] = useState(() => shouldShowXmasIntro());
   const [slowBoot, setSlowBoot] = useState(false);       // 처음 켤 때 연결이 느림
   const [freshSettings, setFreshSettings] = useState(false); // 이번 접속에서 서버 설정을 받았는지
 
@@ -703,7 +708,8 @@ export default function App() {
 
   // 저장은 명시적 동작에서만 처리 (자동저장 제거)
 
-  const thm = getTheme(settings);
+  const xmas = xmasActive(settings);
+  const thm = (xmas && settings.xmasTheme !== false) ? XMAS_THEME : getTheme(settings);
   P = thm.P; PLIGHT = thm.light; PGRAD = thm.grad; // 전역 테마 업데이트
   const notify = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2500); };
   setMissionCouponType(settings.missionCouponType);
@@ -856,12 +862,12 @@ export default function App() {
   if (booting) return <div style={S.shell}><div style={{...S.phone,display:'flex',alignItems:'center',justifyContent:'center'}}><div style={{textAlign:'center'}}><div style={{fontSize:48}}>🥤</div><div style={{color:'#888',marginTop:10}}>로딩 중...</div>{slowBoot&&<div style={{marginTop:14,fontSize:13,color:'#666',lineHeight:1.6}}>인터넷 연결이 느려요. 잠시만 기다려 주세요.<br/><button onClick={()=>window.location.reload()} style={{marginTop:10,padding:'8px 18px',border:'none',borderRadius:18,background:P,color:'#fff',fontSize:13,fontWeight:700,cursor:'pointer'}}>다시 시도</button></div>}</div></div></div>;
   if (settings.quizEnabled && !quizPassed) return <div style={S.shell}><div style={S.phone}><QuizConsentScreen title={settings.quizTitle} questions={settings.quizQuestions} consentText={settings.consentText} onPass={()=>{ setQuizPassedStore(); setQuizPassed(true); }} /></div></div>;
   if (!userName) return <div style={S.shell}><div style={S.phone}><LoginScreen onLogin={handleLogin} /></div></div>;
-  if (successOrder) return <div style={S.shell}><div style={S.phone}><OrderSuccessScreen order={successOrder} onDone={()=>{setSuccessOrder(null);setScreen("home");}} /></div></div>;
+  if (successOrder) return <div style={S.shell}><div style={S.phone}><OrderSuccessScreen order={successOrder} xmas={xmas} onDone={()=>{setSuccessOrder(null);setScreen("home");}} /></div></div>;
 
   return (
     <div style={S.shell}>
       <div style={S.phone}>
-        {screen==="home"     && <HomeScreen school={settings.school} banner={settings.banner} categories={cats.filter(c=>c.visible)} onSelect={cat=>{setSelCat(cat);setScreen("list");}} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } if(isAdmin){setAdminTab("drinks");setScreen("admin");}else{setAdminLoginModal(true);} }} cartCount={cartCount} onCart={()=>setScreen("cart")} userName={userName} onHistory={()=>setScreen("history")} dailyLimit={settings.dailyLimit??15} deliveryHours={settings.deliveryHours} />}
+        {screen==="home"     && <HomeScreen school={settings.school} banner={settings.banner} categories={cats.filter(c=>c.visible)} onSelect={cat=>{setSelCat(cat);setScreen("list");}} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } if(isAdmin){setAdminTab("drinks");setScreen("admin");}else{setAdminLoginModal(true);} }} cartCount={cartCount} onCart={()=>setScreen("cart")} userName={userName} onHistory={()=>setScreen("history")} dailyLimit={settings.dailyLimit??15} deliveryHours={settings.deliveryHours} xmas={xmas ? settings : null} snowOff={snowOff} onToggleSnow={toggleSnow} />}
         {screen==="list"     && <ListScreen category={selCat} drinks={drinks.filter(d=>{ if(d.visible===false) return false; if(!selCat) return true; if(selCat.label?.includes('추천')||selCat.icon==='⭐') return d.featured===true||d.categoryId===selCat.id; return d.categoryId===selCat.id; })} onBack={()=>setScreen("home")} onSelect={d=>{setSelDrink(d);setScreen("detail");}} cartCount={cartCount} onCart={()=>setScreen("cart")} />}
         {screen==="detail"   && selDrink && <DetailScreen drink={{...selDrink, sizes: visibleSizes(selDrink, settings)}} onBack={()=>setScreen("list")} onAddToCart={addToCart} qtyLocked={!!couponOnlyStatus(settings)} />}
         {screen==="cart"     && <CartScreen cart={cart} totalPrice={cartTotal} onBack={()=>setScreen("home")} onRemove={id=>setCart(p=>p.filter(i=>i.cartId!==id))} onCheckout={handleCheckout} />}
@@ -893,6 +899,8 @@ export default function App() {
           </div>
         )}
         {toast && <div style={S.toast}>{toast}</div>}
+        {xmas && settings.xmasSnow !== false && !snowOff && screen !== 'admin' && screen !== 'adminEdit' && !missionOpen && <Snowfall />}
+        {xmas && settings.xmasIntro !== false && showIntro && <XmasIntro schoolName={settings.school?.name || 'Cafe Daun'} onDone={()=>setShowIntro(false)} />}
         {!["detail","adminEdit"].includes(screen) && (()=>{
           const dlimit=settings.dailyLimit??15;
           const dRemain=dlimit-dailyCountApp;
@@ -1002,7 +1010,8 @@ function LoginScreen({ onLogin }) {
 }
 
 // ─── HOME ─────────────────────────────────────────────────────
-function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, onCart, userName, onHistory, dailyLimit=15, deliveryHours={} }) {
+function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, onCart, userName, onHistory, dailyLimit=15, deliveryHours={}, xmas=null, snowOff=false, onToggleSnow }) {
+  const daysLeft = xmas ? xmasDaysLeft(xmas) : null;
   const icon = school?.icon || '🏫';
   const schoolName = school?.name || '학교 음료 주문';
   const nameColor = school?.nameColor || P;
@@ -1016,6 +1025,7 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
           <div style={{fontSize:11,color:'#888'}}>안녕하세요, {userName}님 👋</div>
         </div>
         <div style={{display:'flex',gap:8}}>
+          {xmas && xmas.xmasSnow !== false && <button onClick={onToggleSnow} aria-label={snowOff?'눈 켜기':'눈 끄기'} title={snowOff?'눈 켜기':'눈 끄기'} style={{...S.iconBtn,opacity:snowOff?0.45:1}}>❄️</button>}
           {cartCount>0 && <button onClick={onCart} style={{...S.iconBtn,position:'relative'}}>🛒<span style={S.badge}>{cartCount}</span></button>}
           <button onClick={onAdmin} style={S.iconBtn}>⚙️</button>
         </div>
@@ -1023,6 +1033,19 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
 
       <div style={{flex:1,overflowY:'auto',minHeight:0}}>
         {/* 배너 */}
+        {xmas ? (
+        <div style={{margin:'10px 16px 0',borderRadius:18,overflow:'hidden',position:'relative',minHeight:120,flexShrink:0,background:'#0d1b3d'}}>
+          <XmasBannerScene />
+          <div style={{padding:'22px 20px 26px',color:'#fff',position:'relative',zIndex:1,display:'flex',alignItems:'center'}}>
+            <div style={{flex:1,textShadow:'0 1px 5px rgba(0,0,0,0.65)'}}>
+              <div style={{fontSize:11,fontWeight:800,letterSpacing:1.5,color:'#ffd54a',marginBottom:4}}>CHRISTMAS EDITION</div>
+              <div style={{fontSize:19,fontWeight:800,lineHeight:1.35}}>{xmas.xmasHeadline || XMAS_DEFAULTS.xmasHeadline}</div>
+              <div style={{fontSize:12,marginTop:6,opacity:0.92}}>{xmas.xmasSubtext || XMAS_DEFAULTS.xmasSubtext}</div>
+            </div>
+            <XmasMug />
+          </div>
+        </div>
+        ) : (
         <div style={{margin:'10px 16px',borderRadius:18,background:`linear-gradient(135deg,${P},${PGRAD})`,overflow:'hidden',position:'relative',minHeight:110,flexShrink:0}}>
           <BannerFx banner={banner} themeColor={P} />
           {bannerImg && <img src={bannerImg} alt="" onError={e=>e.target.style.display='none'} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:0.25}} />}
@@ -1035,6 +1058,13 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
             <BannerDrink id={banner?.drinkIcon} />
           </div>
         </div>
+        )}
+        {xmas && (
+          <div style={{margin:'8px 16px 10px',padding:'8px 12px',borderRadius:12,background:'repeating-linear-gradient(135deg,#fff 0 10px,#fff1f1 10px 20px)',border:'1.5px dashed #c62828',display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:12,fontWeight:800,color:'#b3202a'}}>
+            <span>🎄 크리스마스 한정 에디션</span>
+            <span style={{color:'#1f7a45'}}>{daysLeft==null?'🎁 지금 운영 중':daysLeft===0?'🎁 오늘이 마지막 날!':`🎁 ${xmas.xmasEnd.slice(5).replace('-','/')}까지 · D-${daysLeft}`}</span>
+          </div>
+        )}
 
         <button onClick={onHistory} style={{margin:'0 16px 12px',padding:'11px 16px',background:'#f0faf4',border:`1px solid ${P}30`,borderRadius:12,display:'flex',alignItems:'center',justifyContent:'space-between',cursor:'pointer',width:'calc(100% - 32px)'}}>
           <div style={{display:'flex',alignItems:'center',gap:8}}><span>📋</span><span style={{fontSize:14,fontWeight:600,color:P}}>내 주문 내역 보기</span></div>
@@ -1387,11 +1417,12 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
 }
 
 // ─── ORDER SUCCESS ────────────────────────────────────────────
-function OrderSuccessScreen({ order, onDone }) {
+function OrderSuccessScreen({ order, onDone, xmas=false }) {
   return (
     <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',background:`linear-gradient(160deg,${P} 0%,${PGRAD} 100%)`,padding:'32px 24px'}}>
-      <div style={{fontSize:72}}>🎉</div>
+      {xmas ? <XmasSuccessArt /> : <div style={{fontSize:72}}>🎉</div>}
       <div style={{fontSize:30,fontWeight:800,color:'#fff',marginTop:12}}>주문 완료!</div>
+      {xmas && <div style={{fontSize:15,fontWeight:700,color:'#ffd54a',marginTop:4}}>Merry Christmas 🎄</div>}
       <div style={{fontSize:14,color:'rgba(255,255,255,0.8)',marginTop:6,marginBottom:24}}>주문이 성공적으로 접수되었습니다</div>
       <div style={{background:'rgba(255,255,255,0.15)',borderRadius:18,padding:'18px 20px',width:'100%',marginBottom:24}}>
         <div style={{color:'rgba(255,255,255,0.7)',fontSize:12,marginBottom:10,fontWeight:600}}>주문 요약</div>
@@ -2104,6 +2135,12 @@ function SettingsTab({ settings, drinks=[], onSave }) {
             <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
           </div>
         )}
+      </div>
+
+      {/* 크리스마스 에디션 */}
+      <SH>🎄 크리스마스 에디션</SH>
+      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
+        <XmasSettings form={form} setForm={setForm} themeColor={P} Toggle={Tog} inputStyle={{...S.input,marginBottom:0}} />
       </div>
 
       {/* 행사용 일괄 사이즈 */}

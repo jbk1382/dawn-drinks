@@ -114,6 +114,55 @@ body {
   }
 }
 
+
+/* ─── 🎄 크리스마스 에디션 ─── */
+.xm-twinkle { animation: xm-twinkle 1.8s ease-in-out infinite; }
+.xm-bulb { animation: xm-bulb 1.5s steps(1) infinite; }
+.xm-star { animation: xm-star 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.xm-window { animation: xm-twinkle 3s ease-in-out infinite; }
+.xm-smoke { opacity: 0; transform-box: fill-box; transform-origin: center; animation: xm-smoke 2.4s ease-out infinite; }
+.xm-fly { animation: xm-fly 11s linear infinite; transform-box: view-box; transform-origin: 0 0; }
+.xm-gallop { transform-box: fill-box; animation: xm-gallop 0.6s ease-in-out infinite; }
+.xm-intro { animation: xm-fade-in 0.4s ease-out; }
+.xm-intro-out { animation: xm-fade-out 0.45s ease-in forwards; }
+.xm-glow { opacity: 0; transform-box: fill-box; transform-origin: center; animation: xm-glow 1.2s ease-out 1.2s forwards; }
+.xm-box-shake { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-shake 0.9s ease-in-out 0.2s 1; }
+.xm-lid { transform-box: fill-box; transform-origin: 0% 100%; animation: xm-lid 0.7s cubic-bezier(.3,1.6,.5,1) 1.1s forwards; }
+.xm-rise { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: xm-rise 0.9s cubic-bezier(.2,1.4,.4,1) 1.3s forwards; }
+.xm-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: xm-pop 1.1s ease-out forwards; }
+.xm-title { opacity: 0; animation: xm-title 0.8s ease-out 1.9s forwards; }
+
+@keyframes xm-twinkle { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes xm-bulb { 0% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes xm-star { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.18) rotate(12deg); } }
+@keyframes xm-smoke { 0% { opacity: 0.8; transform: translate(0,0) scale(0.6); } 100% { opacity: 0; transform: translate(6px,-14px) scale(1.6); } }
+@keyframes xm-fly {
+  0% { transform: translate(-90px, 70px); }
+  45% { transform: translate(200px, 18px); }
+  70%, 100% { transform: translate(450px, -20px); }
+}
+@keyframes xm-gallop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes xm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xm-fade-out { to { opacity: 0; transform: scale(1.04); } }
+@keyframes xm-glow { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes xm-shake {
+  0%,100% { transform: rotate(0); } 20% { transform: rotate(-6deg); } 40% { transform: rotate(6deg); }
+  60% { transform: rotate(-4deg); } 80% { transform: rotate(3deg); }
+}
+@keyframes xm-lid { to { transform: translate(-14px,-22px) rotate(-28deg); } }
+@keyframes xm-rise { from { opacity: 0; transform: translateY(40px) scale(0.4); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes xm-pop {
+  0% { opacity: 0; transform: translate(0,0) scale(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(140deg); }
+}
+@keyframes xm-title { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .xm-fly, .xm-twinkle, .xm-bulb, .xm-star, .xm-gallop, .xm-smoke { animation: none; }
+  .xm-fly { transform: translate(140px, 30px); }
+}
+
 #root {
   width: 1126px;
   max-width: 100%;
