@@ -272,8 +272,8 @@ export function XmasSettings({ form, setForm, themeColor, Toggle, inputStyle }) 
       <div style={row}><span style={{ fontWeight: 700 }}>크리스마스 에디션 사용</span><Toggle on={on} color={themeColor} onChange={() => up('xmasEnabled', !on)} /></div>
       <div style={{ fontSize: 12, fontWeight: 700, color: status.color, marginBottom: 6 }}>● {status.text}</div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <div style={{ flex: 1 }}><div style={label}>시작일</div><input type="date" value={form.xmasStart || ''} onChange={e => up('xmasStart', e.target.value)} style={inputStyle} /></div>
-        <div style={{ flex: 1 }}><div style={label}>종료일 (이날까지)</div><input type="date" value={form.xmasEnd || ''} onChange={e => up('xmasEnd', e.target.value)} style={inputStyle} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={label}>시작일</div><input type="date" value={form.xmasStart || ''} onChange={e => up('xmasStart', e.target.value)} style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', minWidth: 0 }} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={label}>종료일 (이날까지)</div><input type="date" value={form.xmasEnd || ''} onChange={e => up('xmasEnd', e.target.value)} style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', minWidth: 0 }} /></div>
       </div>
       <div style={label}>배너 제목 (기간 중)</div>
       <input value={form.xmasHeadline ?? ''} onChange={e => up('xmasHeadline', e.target.value)} placeholder={XMAS_DEFAULTS.xmasHeadline} style={inputStyle} />

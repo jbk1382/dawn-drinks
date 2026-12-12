@@ -1912,6 +1912,8 @@ function SettingsTab({ settings, drinks=[], onSave }) {
   const [bannerImgRef]=useState({current:null});
 
   const save=()=>{ onSave(form); setSaved(true); setTimeout(()=>setSaved(false),2000); };
+  const [xmasSaved,setXmasSaved]=useState(false);
+  const saveXmas=()=>{ const x={}; Object.keys(XMAS_DEFAULTS).forEach(k=>{ x[k]=form[k]; }); onSave({...settings,...x}); setXmasSaved(true); setTimeout(()=>setXmasSaved(false),2000); };
   const upSchool=(k,v)=>setForm(p=>({...p,school:{...p.school,[k]:v}}));
   const upBanner=(k,v)=>setForm(p=>({...p,banner:{...p.banner,[k]:v}}));
   const upDH=(day,k,v)=>setForm(p=>({...p,deliveryHours:{...p.deliveryHours,[day]:{...p.deliveryHours[day],[k]:v}}}));
@@ -1937,6 +1939,14 @@ function SettingsTab({ settings, drinks=[], onSave }) {
 
   return (
     <div style={{flex:1,overflowY:'auto',minHeight:0,padding:16}}>
+
+      {/* 크리스마스 에디션 (맨 위, 따로 저장) */}
+      <SH>🎄 크리스마스 에디션</SH>
+      <div style={{background:'#fff4f2',border:'1.5px solid #f3c4c4',borderRadius:14,padding:14,marginBottom:20}}>
+        <XmasSettings form={form} setForm={setForm} themeColor={P} Toggle={Tog} inputStyle={{...S.input,marginBottom:0}} />
+        <button onClick={saveXmas} style={{width:'100%',height:44,marginTop:12,borderRadius:22,border:'none',background:xmasSaved?'#4caf50':'#b3202a',color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer'}}>{xmasSaved?'✅ 저장 완료':'🎄 크리스마스 설정 저장'}</button>
+        <div style={{fontSize:11,color:'#888',marginTop:6,textAlign:'center'}}>이 버튼은 크리스마스 설정만 저장해요 (다른 설정은 그대로)</div>
+      </div>
 
       {/* 학교 정보 */}
       <SH>🏫 학교 정보</SH>
@@ -2135,12 +2145,6 @@ function SettingsTab({ settings, drinks=[], onSave }) {
             <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
           </div>
         )}
-      </div>
-
-      {/* 크리스마스 에디션 */}
-      <SH>🎄 크리스마스 에디션</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <XmasSettings form={form} setForm={setForm} themeColor={P} Toggle={Tog} inputStyle={{...S.input,marginBottom:0}} />
       </div>
 
       {/* 행사용 일괄 사이즈 */}
