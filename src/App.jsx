@@ -5,8 +5,8 @@ import React from 'react';
 
 import { BannerFx, BannerFxSettings } from './BannerFx';
 import { BannerDrink, BannerDrinkPicker } from './BannerDrink';
-import { Snowfall, XmasBannerScene, XmasMug, XmasIntro, XmasSuccessArt, XmasSettings } from './Christmas';
-import { XMAS_DEFAULTS, XMAS_THEME, xmasActive, xmasDaysLeft, useSnowPref, shouldShowXmasIntro } from './christmasUtils';
+import { Snowfall, XmasGarland, XmasVillage, XmasBannerScene, XmasMug, XmasIntro, XmasSuccessArt, XmasSettings } from './Christmas';
+import { XMAS_DEFAULTS, XMAS_THEME, xmasActive, useSnowPref, shouldShowXmasIntro } from './christmasUtils';
 
 let P = "#1a7a4a";
 let PLIGHT = "#f0faf4";
@@ -866,7 +866,7 @@ export default function App() {
 
   return (
     <div style={S.shell}>
-      <div style={S.phone}>
+      <div style={(xmas && !['admin','adminEdit'].includes(screen)) ? {...S.phone,background:'linear-gradient(180deg,#e6effa 0%,#f3f7fc 60%,#fbfdff 100%)'} : S.phone}>
         {screen==="home"     && <HomeScreen school={settings.school} banner={settings.banner} categories={cats.filter(c=>c.visible)} onSelect={cat=>{setSelCat(cat);setScreen("list");}} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } if(isAdmin){setAdminTab("drinks");setScreen("admin");}else{setAdminLoginModal(true);} }} cartCount={cartCount} onCart={()=>setScreen("cart")} userName={userName} onHistory={()=>setScreen("history")} dailyLimit={settings.dailyLimit??15} deliveryHours={settings.deliveryHours} xmas={xmas ? settings : null} snowOff={snowOff} onToggleSnow={toggleSnow} />}
         {screen==="list"     && <ListScreen category={selCat} drinks={drinks.filter(d=>{ if(d.visible===false) return false; if(!selCat) return true; if(selCat.label?.includes('추천')||selCat.icon==='⭐') return d.featured===true||d.categoryId===selCat.id; return d.categoryId===selCat.id; })} onBack={()=>setScreen("home")} onSelect={d=>{setSelDrink(d);setScreen("detail");}} cartCount={cartCount} onCart={()=>setScreen("cart")} />}
         {screen==="detail"   && selDrink && <DetailScreen drink={{...selDrink, sizes: visibleSizes(selDrink, settings)}} onBack={()=>setScreen("list")} onAddToCart={addToCart} qtyLocked={!!couponOnlyStatus(settings)} />}
@@ -899,6 +899,7 @@ export default function App() {
           </div>
         )}
         {toast && <div style={S.toast}>{toast}</div>}
+        {xmas && !['admin','adminEdit'].includes(screen) && !missionOpen && <XmasGarland />}
         {xmas && settings.xmasSnow !== false && !snowOff && screen !== 'admin' && screen !== 'adminEdit' && !missionOpen && <Snowfall />}
         {xmas && settings.xmasIntro !== false && showIntro && <XmasIntro schoolName={settings.school?.name || 'Cafe Daun'} onDone={()=>setShowIntro(false)} />}
         {!["detail","adminEdit"].includes(screen) && (()=>{
@@ -1011,18 +1012,19 @@ function LoginScreen({ onLogin }) {
 
 // ─── HOME ─────────────────────────────────────────────────────
 function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, onCart, userName, onHistory, dailyLimit=15, deliveryHours={}, xmas=null, snowOff=false, onToggleSnow }) {
-  const daysLeft = xmas ? xmasDaysLeft(xmas) : null;
   const icon = school?.icon || '🏫';
   const schoolName = school?.name || '학교 음료 주문';
   const nameColor = school?.nameColor || P;
   const fontOpt = FONT_OPTIONS.find(f=>f.id===(school?.fontId||'noto')) || FONT_OPTIONS[0];
   const bannerImg = banner?.image;
+  const X = !!xmas; // 크리스마스: 밤하늘 배경 + 유리 느낌 카드 + 아래 눈 마을
   return (
-    <div style={S.screen}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 20px 6px'}}>
+    <div style={X ? {...S.screen,position:'relative',background:'linear-gradient(180deg,#0e1f42 0%,#1b3766 55%,#2d5488 100%)'} : S.screen}>
+      {X && <XmasVillage />}
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:X?'20px 20px 6px':'10px 20px 6px',position:'relative',zIndex:1}}>
         <div>
-          <div style={{fontSize:18,fontWeight:800,color:nameColor,fontFamily:fontOpt.value}}>{icon} {schoolName}</div>
-          <div style={{fontSize:11,color:'#888'}}>안녕하세요, {userName}님 👋</div>
+          <div style={{fontSize:18,fontWeight:800,color:X?'#fff':nameColor,fontFamily:fontOpt.value,textShadow:X?'0 0 10px rgba(255,213,74,0.45)':'none'}}>{icon} {schoolName}</div>
+          <div style={{fontSize:11,color:X?'rgba(255,255,255,0.75)':'#888'}}>안녕하세요, {userName}님 {X?'🎅':'👋'}</div>
         </div>
         <div style={{display:'flex',gap:8}}>
           {xmas && xmas.xmasSnow !== false && <button onClick={onToggleSnow} aria-label={snowOff?'눈 켜기':'눈 끄기'} title={snowOff?'눈 켜기':'눈 끄기'} style={{...S.iconBtn,opacity:snowOff?0.45:1}}>❄️</button>}
@@ -1031,10 +1033,10 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
         </div>
       </div>
 
-      <div style={{flex:1,overflowY:'auto',minHeight:0}}>
+      <div style={{flex:1,overflowY:'auto',minHeight:0,position:'relative',zIndex:1,paddingBottom:X?120:0}}>
         {/* 배너 */}
         {xmas ? (
-        <div style={{margin:'10px 16px 0',borderRadius:18,overflow:'hidden',position:'relative',minHeight:120,flexShrink:0,background:'#0d1b3d'}}>
+        <div style={{margin:'10px 16px 14px',borderRadius:18,overflow:'hidden',position:'relative',minHeight:120,flexShrink:0,background:'#0d1b3d',border:'1px solid rgba(255,255,255,0.18)',boxShadow:'0 6px 18px rgba(0,0,0,0.35)'}}>
           <XmasBannerScene />
           <div style={{padding:'22px 20px 26px',color:'#fff',position:'relative',zIndex:1,display:'flex',alignItems:'center'}}>
             <div style={{flex:1,textShadow:'0 1px 5px rgba(0,0,0,0.65)'}}>
@@ -1059,24 +1061,17 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
           </div>
         </div>
         )}
-        {xmas && (
-          <div style={{margin:'8px 16px 10px',padding:'8px 12px',borderRadius:12,background:'repeating-linear-gradient(135deg,#fff 0 10px,#fff1f1 10px 20px)',border:'1.5px dashed #c62828',display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:12,fontWeight:800,color:'#b3202a'}}>
-            <span>🎄 크리스마스 한정 에디션</span>
-            <span style={{color:'#1f7a45'}}>{daysLeft==null?'🎁 지금 운영 중':daysLeft===0?'🎁 오늘이 마지막 날!':`🎁 ${xmas.xmasEnd.slice(5).replace('-','/')}까지 · D-${daysLeft}`}</span>
-          </div>
-        )}
-
-        <button onClick={onHistory} style={{margin:'0 16px 12px',padding:'11px 16px',background:'#f0faf4',border:`1px solid ${P}30`,borderRadius:12,display:'flex',alignItems:'center',justifyContent:'space-between',cursor:'pointer',width:'calc(100% - 32px)'}}>
-          <div style={{display:'flex',alignItems:'center',gap:8}}><span>📋</span><span style={{fontSize:14,fontWeight:600,color:P}}>내 주문 내역 보기</span></div>
-          <span style={{color:'#555',fontSize:18}}>›</span>
+        <button onClick={onHistory} style={{margin:'0 16px 12px',padding:'11px 16px',background:X?'rgba(255,255,255,0.12)':'#f0faf4',border:X?'1px solid rgba(255,255,255,0.22)':`1px solid ${P}30`,borderRadius:12,display:'flex',alignItems:'center',justifyContent:'space-between',cursor:'pointer',width:'calc(100% - 32px)'}}>
+          <div style={{display:'flex',alignItems:'center',gap:8}}><span>📋</span><span style={{fontSize:14,fontWeight:600,color:X?'#fff':P}}>내 주문 내역 보기</span></div>
+          <span style={{color:X?'#fff':'#555',fontSize:18}}>›</span>
         </button>
 
-        <div style={{padding:'4px 20px 10px',fontSize:15,fontWeight:700,color:'#222'}}>카테고리</div>
+        <div style={{padding:'4px 20px 10px',fontSize:15,fontWeight:700,color:X?'#fff':'#222'}}>{X?'🎄 카테고리':'카테고리'}</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,padding:'0 16px 16px'}}>
           {categories.map(cat => (
-            <button key={cat.id} onClick={()=>onSelect(cat)} style={{background:'#f8f8f8',border:'none',borderRadius:14,padding:'14px 4px',display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',color:'#111'}}>
+            <button key={cat.id} onClick={()=>onSelect(cat)} style={{background:X?'rgba(255,255,255,0.12)':'#f8f8f8',border:X?'1px solid rgba(255,255,255,0.2)':'none',borderTop:X?'3px solid rgba(255,255,255,0.85)':'none',borderRadius:14,padding:'14px 4px',display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',color:'#111',backdropFilter:X?'blur(2px)':'none'}}>
               <div style={{fontSize:30,marginBottom:5}}>{cat.icon}</div>
-              <div style={{fontSize:12,fontWeight:600,color:'#333'}}>{cat.label}</div>
+              <div style={{fontSize:12,fontWeight:600,color:X?'#fff':'#333'}}>{cat.label}</div>
             </button>
           ))}
           <button onClick={()=>onSelect(null)} style={{background:`linear-gradient(135deg,${P},${PGRAD})`,border:'none',borderRadius:14,padding:'14px 4px',display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer'}}>

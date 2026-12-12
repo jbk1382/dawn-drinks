@@ -19,25 +19,44 @@ export function Snowfall({ count = 36 }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const flakes = Array.from({ length: count }, () => ({
+    // 동그란 눈 + 육각 눈결정(일부). 흰 바탕에서도 보이도록 옅은 하늘색 테두리를 그림
+    const flakes = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * w, y: Math.random() * h,
-      r: 1.2 + Math.random() * 2.6, v: 18 + Math.random() * 32,
-      sway: Math.random() * Math.PI * 2, a: 0.45 + Math.random() * 0.45,
+      crystal: i % 4 === 0,
+      r: i % 4 === 0 ? 4.5 + Math.random() * 3.5 : 1.6 + Math.random() * 2.4,
+      v: 18 + Math.random() * 30, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 1.2,
+      sway: Math.random() * Math.PI * 2, a: 0.6 + Math.random() * 0.4,
     }));
+    const drawCrystal = (x, y, r, rot, a) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.strokeStyle = `rgba(110,160,215,${a})`; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI / 3) * k, cx = Math.cos(ang), sy = Math.sin(ang);
+        ctx.moveTo(0, 0); ctx.lineTo(cx * r, sy * r);
+        const bx = cx * r * 0.55, by = sy * r * 0.55, b = r * 0.32;
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ang + 0.7) * b, by + Math.sin(ang + 0.7) * b);
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ang - 0.7) * b, by + Math.sin(ang - 0.7) * b);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.restore();
+    };
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
       for (const f of flakes) {
+        const x = f.x + Math.sin(f.sway) * 6;
+        if (f.crystal) { drawCrystal(x, f.y, f.r, f.rot, f.a); continue; }
         ctx.beginPath();
-        ctx.fillStyle = `rgba(255,255,255,${f.a})`;
-        ctx.shadowColor = 'rgba(120,150,190,0.55)'; ctx.shadowBlur = 3;
-        ctx.arc(f.x + Math.sin(f.sway) * 6, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
+        ctx.lineWidth = 0.9; ctx.strokeStyle = `rgba(120,165,215,${f.a * 0.85})`; ctx.stroke();
       }
     };
     const step = (t) => {
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
       for (const f of flakes) {
-        f.y += f.v * dt; f.sway += dt * 1.2;
+        f.y += f.v * dt; f.sway += dt * 1.2; f.rot += f.spin * dt;
         if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
       }
       draw();
@@ -157,6 +176,65 @@ export function XmasBannerScene() {
           <ellipse className="xm-bulb" style={{ animationDelay: `${(i % 3) * 0.5}s` }} cx="0" cy="3" rx="2.6" ry="3.6" fill={BULB_COLORS[i % BULB_COLORS.length]} />
         </g>
       ))}
+    </svg>
+  );
+}
+
+// ─── 화면 맨 위 전구 줄 (모든 손님 화면) ─────────────────────────
+export function XmasGarland() {
+  const n = 20;
+  const d = 'M0 2 ' + Array.from({ length: n }, (_, i) => `Q${i * 24 + 12} 12 ${(i + 1) * 24} 2`).join(' ');
+  return (
+    <svg className="xm-scene" viewBox="0 0 480 20" preserveAspectRatio="xMidYMin slice" aria-hidden="true"
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 20, pointerEvents: 'none', zIndex: 60 }}>
+      <path d={d} fill="none" stroke="#2f4a35" strokeWidth="1.3" />
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i} transform={`translate(${i * 24 + 12} 7)`}>
+          <rect x="-1.6" y="-1.5" width="3.2" height="2.4" fill="#4a4a4a" />
+          <ellipse className="xm-bulb" style={{ animationDelay: `${(i % 3) * 0.5}s` }} cx="0" cy="3.4" rx="2.6" ry="3.6" fill={BULB_COLORS[i % BULB_COLORS.length]} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function House({ x, y, s = 1, wall = '#b5523b', roof = '#fff' }) {
+  return (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <rect x="-16" y="-20" width="32" height="20" fill={wall} />
+    <path d="M-20 -19 L0 -36 L20 -19 Z" fill={roof} stroke="#dbe6f2" strokeWidth="1" />
+    <rect className="xm-window" x="-10" y="-14" width="7" height="7" fill="#ffd54a" />
+    <rect className="xm-window" style={{ animationDelay: '1.4s' }} x="3" y="-14" width="7" height="7" fill="#ffd54a" />
+    <rect x="8" y="-36" width="5" height="10" fill="#6d4c41" />
+  </g>
+);
+}
+
+// ─── 홈 화면 아래 눈 덮인 마을 (빈 공간 채우기) ────────────────────
+export function XmasVillage() {
+  return (
+    <svg className="xm-scene" viewBox="0 0 480 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: 190, pointerEvents: 'none', zIndex: 0 }}>
+      <path d="M0 120 Q80 92 170 112 T340 104 T480 112 V190 H0 Z" fill="#d7e6f6" />
+      <Tree x={60} y={112} s={0.55} />
+      <House x={130} y={128} s={1} />
+      <Tree x={205} y={118} s={0.42} />
+      <House x={300} y={126} s={0.9} wall="#3f6f9a" />
+      <Tree x={420} y={112} s={0.6} />
+      <path d="M0 150 Q120 128 240 146 T480 140 V190 H0 Z" fill="#f4f8fd" />
+      {/* 눈사람 */}
+      <g transform="translate(372 150)">
+        <circle cx="0" cy="0" r="13" fill="#fff" stroke="#d3e1f0" />
+        <circle cx="0" cy="-18" r="9" fill="#fff" stroke="#d3e1f0" />
+        <rect x="-7" y="-31" width="14" height="4" fill="#333" /><rect x="-4.5" y="-41" width="9" height="11" fill="#333" />
+        <circle cx="-3" cy="-20" r="1.2" fill="#333" /><circle cx="3" cy="-20" r="1.2" fill="#333" />
+        <path d="M0 -17 l6 1.5 l-6 1.5z" fill="#ff8a3d" />
+        <path d="M-8 -11 q8 4 16 0" stroke="#c62828" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M-12 -2 l-10 -8 M12 -2 l10 -8" stroke="#6d4c41" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+      <Gift x={95} y={168} w={14} color="#e53935" />
+      <Gift x={112} y={170} w={11} color="#1e88e5" ribbon="#fff" />
+      <Gift x={250} y={170} w={12} color="#2e7d32" />
     </svg>
   );
 }
