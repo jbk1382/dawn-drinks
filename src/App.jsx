@@ -341,7 +341,8 @@ async function getDailyData() {
         count += qty;
         drinkCounts[item.name] = (drinkCounts[item.name]||0) + qty;
       });
-      if (o.deliveryTime) slotCounts[o.deliveryTime] = (slotCounts[o.deliveryTime]||0) + 1;
+      // 10분 슬롯 한도는 '잔 수' 기준 (2잔 주문은 2자리를 씀)
+      if (o.deliveryTime) slotCounts[o.deliveryTime] = (slotCounts[o.deliveryTime]||0) + (o.items||[]).reduce((n,i)=>n+(i.qty||0),0);
     });
     return { count, drinkCounts, slotCounts };
   } catch { return {count:0, drinkCounts:{}, slotCounts:{}}; }
@@ -750,11 +751,19 @@ export default function App() {
       if (cart.reduce((n,i)=>n+(i.qty||0),0) > 1) { alert(`⚠️ 쿠폰 주문은 1잔만 가능해요\n\nCart에 음료를 1잔만 남기고 다시 주문해 주세요.`); return; }
       const evNow = couponOnlyStatus(settings);
       if (!evNow.open) { alert(evNow.before ? `⏰ 아직 주문 접수 시간이 아니에요\n\n주문 접수: ${evNow.orderStart}부터` : `⏰ 오늘 쿠폰 주문 시간이 끝났어요\n\n${isTakeoutOnly(settings)?'수령':'배달'} 가능 시간: ${ev.start} ~ ${ev.end}`); return; }
-      // 이벤트 중에는 쿠폰 주문에도 시간대별(10분) 주문 수 한도를 적용 — 그 사이 다른 사람이 채웠을 수 있어 다시 확인
+    }
+    // 10분 슬롯 한도(잔 수) — 주문창을 연 뒤 다른 사람이 먼저 채웠을 수 있어 저장 직전에 다시 확인
+    // (운영시간 초월 쿠폰은 건너뜀, 단 쿠폰 전용 이벤트 중에는 모두 적용)
+    if (ev || !bypassesTime) {
       const slotLimit = settings.slotLimit ?? 3;
+      const qty = cart.reduce((n,i)=>n+(i.qty||0),0);
       if (slotLimit > 0) {
         const used = ((await getDailyData()).slotCounts||{})[info.deliveryTime] || 0;
-        if (used >= slotLimit) { alert(`⚠️ ${info.deliveryTime} 시간대가 마감됐어요\n\n이 시간대에 이미 ${used}건이 주문됐습니다 (최대 ${slotLimit}건).\n다른 시간을 골라 주세요.`); return; }
+        if (used + qty > slotLimit) {
+          const remain = Math.max(0, slotLimit - used);
+          alert(`⚠️ ${info.deliveryTime} 시간대 자리가 부족해요\n\n방금 다른 주문이 먼저 들어와 남은 자리가 ${remain}잔이에요 (10분당 최대 ${slotLimit}잔).\n${remain>0?'잔 수를 줄이거나 ':''}다른 시간을 골라 주세요.`);
+          return;
+        }
       }
     }
 
@@ -1203,11 +1212,18 @@ function CartScreen({ cart, totalPrice, onBack, onRemove, onCheckout }) {
 function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLimit=3, orderStartEnabled=false, orderStartTime="08:00", onCancel, onConfirm, cart, couponOnly=null, takeoutOnly=false, missionCoupon=null }) {
   const [dailyCount, setDailyCount] = useState(0);
   const [slotCounts, setSlotCounts] = useState({});
-  useEffect(() => { getDailyData().then(d=>{ setDailyCount(d.count||0); setSlotCounts(d.slotCounts||{}); }); }, []);
+  // 주문창을 열어 둔 동안에도 15초마다 남은 자리를 새로 받아 옴 (다른 사람 주문 반영)
+  useEffect(() => {
+    let alive = true;
+    const load = () => getDailyData().then(d=>{ if(!alive) return; setDailyCount(d.count||0); setSlotCounts(d.slotCounts||{}); });
+    load(); const iv = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(iv); };
+  }, []);
   const [monthlyUsed, setMonthlyUsed] = useState(0);
-  const isSlotFull = (t) => slotLimit>0 && (slotCounts[t]||0) >= slotLimit;
-  const slotRemain = (t) => Math.max(0, slotLimit - (slotCounts[t]||0));
   const newQty = cart ? cart.reduce((s,i)=>s+i.qty,0) : 0;
+  // 잔 수 기준: 이번 주문의 잔 수가 남은 자리에 다 들어가야 고를 수 있음
+  const slotRemain = (t) => Math.max(0, slotLimit - (slotCounts[t]||0));
+  const isSlotFull = (t) => slotLimit>0 && slotRemain(t) < Math.max(1, newQty);
   const dailyRemain = dailyLimit - dailyCount;
   const isBeforeStart = (() => {
     if (couponOnly || !orderStartEnabled || !orderStartTime) return false;
@@ -1247,7 +1263,7 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
   // 시간대가 비어있다가 쿠폰 적용으로 슬롯이 새로 생기면 기본 시간을 채워줌
   useEffect(()=>{ if(!time && slots.length>0) setTime(slots[0]); }, [bonusBypassesTime, slots.length]);
   // 이벤트 중 처음 골라진 시간이 이미 마감이면 비어 있는 첫 시간으로 옮김
-  useEffect(()=>{ if(couponOnly && time && slotLimit>0 && (slotCounts[time]||0)>=slotLimit){ const f=slots.find(t=>(slotCounts[t]||0)<slotLimit); if(f) setTime(f); } }, [slotCounts]);
+  useEffect(()=>{ if(couponOnly && time && isSlotFull(time)){ const f=slots.find(t=>!isSlotFull(t)); if(f) setTime(f); } }, [slotCounts]);
   const dayEnabled=couponOnly ? true : deliveryHours[date.dow]?.enabled;
 
   const submit=async()=>{ if(!name.trim()){setErr("이름을 입력해주세요");return;} if(!isTakeout&&!location.trim()){setErr("배달 장소를 입력해주세요");return;} if(!time){setErr(`${dw} 가능한 시간이 없습니다`);return;} setErr(""); setLoading(true); await onConfirm({name:name.trim(),location:isTakeout?'🛍️ 테이크아웃: 1층 통합교육지원반':location.trim(),extraRequest:extraRequest.trim(),deliveryDate:date.value,deliveryLabel:date.label,deliveryTime:time,isTakeout,bonusCouponCode:bonusApplied?bonusState.code:null}); setLoading(false); };
@@ -1338,7 +1354,7 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
                  const full=!slotBypass && isSlotFull(s); const remain=slotRemain(s);
                  return <button key={s} onClick={()=>!full&&setTime(s)} disabled={full} style={{padding:'6px 12px',border:`1.5px solid ${full?'#eee':time===s?P:'#e0e0e0'}`,borderRadius:20,background:full?'#f5f5f5':time===s?P:'#fff',color:full?'#bbb':time===s?'#fff':'#555',fontSize:12,fontWeight:time===s?700:400,cursor:full?'not-allowed':'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:1}}>
                    <span>{s}</span>
-                   <span style={{fontSize:9,opacity:0.8}}>{slotBypass?'쿠폰 적용':full?'마감':`${remain}자리`}</span>
+                   <span style={{fontSize:9,opacity:0.8}}>{slotBypass?'쿠폰 적용':remain<=0?'마감':full?`${remain}잔만 남음`:`${remain}잔 남음`}</span>
                  </button>;
                })}
              </div>}
@@ -2283,7 +2299,7 @@ function SettingsTab({ settings, drinks=[], onSave }) {
               : badOrder
               ? <div style={{fontSize:12,color:'#e53935',marginTop:8,textAlign:'center'}}>⚠️ 주문 접수 시작이 배달 끝 시간보다 늦어요. 이대로면 주문을 받을 수 없어요.</div>
               : <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center',lineHeight:1.5}}>{os?`${os}부터 `:''}쿠폰 주문을 받고, 배달 시간은 {st} ~ {en} 안에서 고릅니다<br/>(배달 끝 시간 {en}이 지나면 주문 마감)</div>}
-            <div style={{fontSize:11,color:'#888',marginTop:6,lineHeight:1.5}}>· 이벤트 중에는 요일별 배달 시간 대신 여기 배달 가능 시간을 씁니다.<br/>· 이벤트 중에는 쿠폰 주문도 '시간대별 최대 주문 수'(현재 {form.slotLimit??3}건)를 넘을 수 없습니다.<br/>· 쿠폰은 위 '보너스 쿠폰'이나 미션 쿠폰을 그대로 쓰면 됩니다.</div>
+            <div style={{fontSize:11,color:'#888',marginTop:6,lineHeight:1.5}}>· 이벤트 중에는 요일별 배달 시간 대신 여기 배달 가능 시간을 씁니다.<br/>· 이벤트 중에는 쿠폰 주문도 '10분당 최대 잔 수'(현재 {form.slotLimit??3}잔)를 넘을 수 없습니다.<br/>· 쿠폰은 위 '보너스 쿠폰'이나 미션 쿠폰을 그대로 쓰면 됩니다.</div>
             <div style={{fontSize:11,color:P,marginTop:6,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
           </div>);
         })()}
@@ -2406,14 +2422,14 @@ function SettingsTab({ settings, drinks=[], onSave }) {
       </div>
 
       {/* 10분 슬롯당 주문 건수 */}
-      <SH>⏱️ 10분당 최대 주문 건수</SH>
+      <SH>⏱️ 10분당 최대 잔 수</SH>
       <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{fontSize:13,color:'#555',marginBottom:12}}>같은 배달 시간(10분 슬롯)에 받을 수 있는 최대 주문 건수</div>
+        <div style={{fontSize:13,color:'#555',marginBottom:12}}>같은 배달 시간(10분 슬롯)에 받을 수 있는 최대 잔 수 (2잔 주문은 2자리)</div>
         <div style={{display:'flex',alignItems:'center',gap:12}}>
           <button onClick={()=>setForm(p=>({...p,slotLimit:Math.max(1,(p.slotLimit??3)-1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>－</button>
           <div style={{flex:1,textAlign:'center'}}>
             <div style={{fontSize:36,fontWeight:800,color:P}}>{form.slotLimit??3}</div>
-            <div style={{fontSize:12,color:'#888'}}>건 / 10분</div>
+            <div style={{fontSize:12,color:'#888'}}>잔 / 10분</div>
           </div>
           <button onClick={()=>setForm(p=>({...p,slotLimit:Math.min(20,(p.slotLimit??3)+1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>＋</button>
         </div>
@@ -2422,7 +2438,7 @@ function SettingsTab({ settings, drinks=[], onSave }) {
             <button key={n} onClick={()=>setForm(p=>({...p,slotLimit:n}))} style={{flex:1,minWidth:40,padding:'6px 0',border:`1.5px solid ${(form.slotLimit??3)===n?P:'#ddd'}`,borderRadius:20,background:(form.slotLimit??3)===n?P:'#fff',color:(form.slotLimit??3)===n?'#fff':'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{n}건</button>
           ))}
         </div>
-        <div style={{fontSize:11,color:'#888',marginTop:8}}>예: 3건 설정 시 10:30에 3건 주문 후 해당 시간 마감 표시</div>
+        <div style={{fontSize:11,color:'#888',marginTop:8}}>예: 4잔 설정 시 10:30에 1잔+1잔+2잔이 주문되면 해당 시간 마감</div>
       </div>
 
       {/* 비밀번호 변경 */}
