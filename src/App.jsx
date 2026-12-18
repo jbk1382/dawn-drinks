@@ -1849,12 +1849,15 @@ function IconPicker({ value, onChange, placeholder='🥤', small=false }) {
 
 // 음료 이미지/아이콘 렌더러
 function DrinkImg({ src, alt, style }) {
-  if (!src || src === '') return <div style={{...style,display:'flex',alignItems:'center',justifyContent:'center',background:'#f0faf4',fontSize:28}}>🥤</div>;
+  // 사진을 못 불러오면 그 자리만 🥤로 바꿈 (예전처럼 감싼 버튼 전체를 덮어써서 음료 이름·가격이 사라지지 않게)
+  const [brokenSrc, setBrokenSrc] = useState(null);
+  const placeholder = <div style={{...style,display:'flex',alignItems:'center',justifyContent:'center',background:'#f0faf4',fontSize:28}}>🥤</div>;
+  if (!src || src === '' || brokenSrc === src) return placeholder;
   if (src.startsWith('emoji:')) {
     const em = src.replace('emoji:','');
     return <div style={{...style,display:'flex',alignItems:'center',justifyContent:'center',background:'linear-gradient(135deg,#f0faf4,#e8f5e9)',fontSize:Math.floor((parseInt(style.width)||60)*0.55)}}>{em}</div>;
   }
-  return <img src={src} alt={alt||''} style={style} onError={e=>{e.target.onerror=null;e.target.parentNode.innerHTML=`<div style="width:${style.width}px;height:${style.height}px;display:flex;align-items:center;justify-content:center;background:#f0faf4;border-radius:${style.borderRadius||0}px;font-size:28px">🥤</div>`;}} />;
+  return <img src={src} alt={alt||''} style={style} onError={()=>setBrokenSrc(src)} />;
 }
 
 // 카테고리용 EmojiPicker (기존 호환)
