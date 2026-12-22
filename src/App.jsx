@@ -315,7 +315,19 @@ async function pushOrder(name, order) {
   try { await addDoc(collection(db,'orders'),{...order,userName:name}); } catch(e) { console.error('pushOrder error:',e); }
 }
 // 월 주문 한도 관리 (localStorage - 기기별)
-const MONTHLY_LIMIT = 10000; // 월 개인 한도
+const MONTHLY_LIMIT = 10000; // 월 개인 한도 (기본값)
+// 관리자 설정의 월 한도: 'on' 항상 적용 / 'off' 해제 / 'period' 정한 기간에만 해제. 해제 중이면 null
+function monthlyLimitOf(s) {
+  const amount = Number(s?.monthlyLimitAmount) > 0 ? Number(s.monthlyLimitAmount) : MONTHLY_LIMIT;
+  const mode = s?.monthlyLimitMode || 'on';
+  if (mode === 'off') return null;
+  if (mode === 'period') {
+    const t = localDateStr();
+    const from = s.monthlyLimitOffStart || '', to = s.monthlyLimitOffEnd || '';
+    if ((!from || t >= from) && (!to || t <= to) && (from || to)) return null;
+  }
+  return amount;
+}
 const DAILY_DRINK_LIMIT = 15;  // 하루 전체 음료 한도
 
 // 하루 음료 잔수 — 누적 카운터 방식(드리프트 위험) 대신
@@ -364,7 +376,9 @@ function getMonthKeyStr() {
 async function getMonthlyUsed(name) {
   if (!name) return 0;
   try {
-    const orders = await getUserOrders(name);
+    // 주문서에 적힌 '주문자 이름' 기준 (다른 사람 휴대폰으로 주문해도 그 사람 한도에 들어가게)
+    const snap = await getDocs(query(collection(db,'orders'), where('name','==',name)));
+    const orders = []; snap.forEach(d=>orders.push(d.data()));
     const mk = getMonthKeyStr();
     return orders
       .filter(o => !o.bonusCouponCode && (o.orderTime||'').slice(0,7)===mk)
@@ -609,6 +623,10 @@ const INIT_SETTINGS = {
   sizeOnlyEnabled: false,     // 행사용 일괄 사이즈 (모든 음료를 한 사이즈로만 판매)
   sizeOnlyLabel: "M",
   sizeOnlyDate: "",           // 적용 날짜(YYYY-MM-DD). 이 날에만 적용되고 지나면 자동으로 꺼짐
+  monthlyLimitMode: 'on',     // 1인 월 주문 한도: 'on' 적용 / 'off' 해제 / 'period' 기간 동안만 해제
+  monthlyLimitAmount: 10000,
+  monthlyLimitOffStart: '',
+  monthlyLimitOffEnd: '',
   takeoutOnlyEnabled: false,  // 테이크아웃만 받기 (축제 등)
   takeoutOnlyDate: "",        // 적용 날짜(YYYY-MM-DD). 이 날에만 적용되고 지나면 자동으로 꺼짐
   couponOnlyDate: "",         // 이벤트 날짜(YYYY-MM-DD). 이 날에만 적용되고 지나면 자동으로 꺼짐
@@ -779,11 +797,12 @@ export default function App() {
       }
     }
     // ① 월 개인 한도 체크 (보너스 쿠폰 적용 시 건너뜀)
-    if (!bypassesLimit) {
+    const mLimit = monthlyLimitOf(settings);
+    if (!bypassesLimit && mLimit) {
       const monthlyUsed = await getMonthlyUsed(info.name||userName);
-      if (monthlyUsed + cartTotal > MONTHLY_LIMIT) {
-        const remain = MONTHLY_LIMIT - monthlyUsed;
-        alert(`⚠️ 이번 달 주문 한도 초과\n\n이번 달 사용: ${fmt(monthlyUsed)} / ${fmt(MONTHLY_LIMIT)}\n남은 한도: ${remain>0?fmt(remain):'없음'}\n\n월 주문 한도(${fmt(MONTHLY_LIMIT)})를 초과하여 주문할 수 없습니다.\n다음 달 1일부터 다시 주문 가능합니다.`);
+      if (monthlyUsed + cartTotal > mLimit) {
+        const remain = mLimit - monthlyUsed;
+        alert(`⚠️ 이번 달 주문 한도 초과\n\n이번 달 사용: ${fmt(monthlyUsed)} / ${fmt(mLimit)}\n남은 한도: ${remain>0?fmt(remain):'없음'}\n\n월 주문 한도(${fmt(mLimit)})를 초과하여 주문할 수 없습니다.\n다음 달 1일부터 다시 주문 가능합니다.`);
         return;
       }
     }
@@ -901,7 +920,7 @@ export default function App() {
   }
 }} /></ErrorBoundary>}
         {adminLoginModal && <AdminLoginModal correctPassword={settings.adminPassword||"admin1234"} onSuccess={()=>{setAdminLoginModal(false);setIsAdmin(true);setAdminTab("drinks");setScreen("admin");}} onCancel={()=>setAdminLoginModal(false)} />}
-        {orderModal && <OrderModal totalPrice={cartTotal} userName={userName} deliveryHours={settings.deliveryHours} dailyLimit={settings.dailyLimit??15} slotLimit={settings.slotLimit??3} orderStartEnabled={settings.orderStartEnabled} orderStartTime={settings.orderStartTime} onCancel={()=>setOrderModal(false)} onConfirm={handleOrder} cart={cart} couponOnly={couponOnlyStatus(settings)} takeoutOnly={isTakeoutOnly(settings)} missionCoupon={settings.missionEnabled ? getSavedMissionCoupon(settings.missionId) : null} />}
+        {orderModal && <OrderModal monthlyLimit={monthlyLimitOf(settings)} totalPrice={cartTotal} userName={userName} deliveryHours={settings.deliveryHours} dailyLimit={settings.dailyLimit??15} slotLimit={settings.slotLimit??3} orderStartEnabled={settings.orderStartEnabled} orderStartTime={settings.orderStartTime} onCancel={()=>setOrderModal(false)} onConfirm={handleOrder} cart={cart} couponOnly={couponOnlyStatus(settings)} takeoutOnly={isTakeoutOnly(settings)} missionCoupon={settings.missionEnabled ? getSavedMissionCoupon(settings.missionId) : null} />}
         {missionOpen && (
           <div style={{position:'fixed',inset:0,zIndex:1000,background:'#fff',display:'flex',flexDirection:'column'}}>
             <iframe src={missionSrc(settings.missionUrl||INIT_SETTINGS.missionUrl, settings.missionId)} title="장애이해 미션" allow="autoplay; clipboard-write" style={{flex:1,border:0,width:'100%',height:'100%'}} />
@@ -1209,7 +1228,7 @@ function CartScreen({ cart, totalPrice, onBack, onRemove, onCheckout }) {
 }
 
 // ─── ORDER MODAL ──────────────────────────────────────────────
-function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLimit=3, orderStartEnabled=false, orderStartTime="08:00", onCancel, onConfirm, cart, couponOnly=null, takeoutOnly=false, missionCoupon=null }) {
+function OrderModal({ monthlyLimit=MONTHLY_LIMIT, totalPrice, userName, deliveryHours, dailyLimit=15, slotLimit=3, orderStartEnabled=false, orderStartTime="08:00", onCancel, onConfirm, cart, couponOnly=null, takeoutOnly=false, missionCoupon=null }) {
   const [dailyCount, setDailyCount] = useState(0);
   const [slotCounts, setSlotCounts] = useState({});
   // 주문창을 열어 둔 동안에도 15초마다 남은 자리를 새로 받아 옴 (다른 사람 주문 반영)
@@ -1275,7 +1294,7 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
     const t = setTimeout(() => { getMonthlyUsed(target).then(v=>{ if(active) setMonthlyUsed(v); }); }, 300);
     return () => { active=false; clearTimeout(t); };
   }, [name, userName]);
-  const monthlyRemain = MONTHLY_LIMIT - monthlyUsed;
+  const monthlyRemain = monthlyLimit ? monthlyLimit - monthlyUsed : Infinity; // 월 한도 해제 중이면 무제한
   const limitBlocked = dailyRemain<=0 || monthlyRemain<=0;
   const timeBlocked = isBeforeStart || isSlotFull(time) || !dayEnabled;
   // 쿠폰 전용 이벤트 중에는 쿠폰 적용 + 이벤트 시간대 안이어야 주문 가능
@@ -1376,11 +1395,11 @@ function OrderModal({ totalPrice, userName, deliveryHours, dailyLimit=15, slotLi
           </div>);
         })()}
         {/* 월 한도 표시 */}
-        {(()=>{ const used=monthlyUsed; const remain=monthlyRemain; const pct=Math.min(100,Math.round(used/MONTHLY_LIMIT*100));
+        {monthlyLimit && (()=>{ const used=monthlyUsed; const remain=monthlyRemain; const pct=Math.min(100,Math.round(used/monthlyLimit*100));
           return (<div style={{background:remain<=0?'#ffebee':remain<3000?'#fff3e0':'#f0faf4',borderRadius:12,padding:'10px 14px',marginBottom:12}}>
             <div style={{display:'flex',justifyContent:'space-between',marginBottom:6}}>
               <span style={{fontSize:12,color:'#666'}}>이번달 사용</span>
-              <span style={{fontSize:12,fontWeight:700,color:remain<=0?'#c62828':remain<3000?'#e65100':P}}>{fmt(used)} / {fmt(MONTHLY_LIMIT)}</span>
+              <span style={{fontSize:12,fontWeight:700,color:remain<=0?'#c62828':remain<3000?'#e65100':P}}>{fmt(used)} / {fmt(monthlyLimit)}</span>
             </div>
             <div style={{background:'#e0e0e0',borderRadius:4,height:6}}>
               <div style={{width:`${pct}%`,height:'100%',borderRadius:4,background:remain<=0?'#c62828':remain<3000?'#e65100':P}} />
@@ -1516,7 +1535,7 @@ function OrderCard({ order, compact }) {
     <div style={{borderBottom:compact?'1px solid #f5f5f5':'none',margin:compact?0:'0 16px 10px',border:compact?'none':'1px solid #f0f0f0',borderRadius:compact?0:14,overflow:'hidden'}}>
       <button onClick={()=>setExp(p=>!p)} style={{width:'100%',padding:'12px 16px',background:'none',border:'none',display:'flex',alignItems:'center',justifyContent:'space-between',cursor:'pointer',textAlign:'left',color:'#111'}}>
         <div style={{flex:1}}>
-          <div style={{fontSize:14,fontWeight:700}}>{cleanLabel(order.deliveryLabel)} {order.deliveryTime}</div>
+          <div style={{fontSize:14,fontWeight:700}}>{cleanLabel(order.deliveryLabel)} {order.deliveryTime}{order.adminCreated&&<span style={{fontSize:10,fontWeight:700,marginLeft:6,padding:'1px 6px',borderRadius:6,background:'#e3f2fd',color:'#1565c0'}}>관리자 입력</span>}</div>
           <div style={{fontSize:12,color:'#888',marginTop:2}}>{order.location} · {order.items?.length||0}종 · <span style={{color:P,fontWeight:600}}>{fmt(order.totalPrice)}</span></div>
           <div style={{fontSize:11,color:'#bbb',marginTop:1}}>{dt} 주문</div>
         </div>
@@ -1558,7 +1577,7 @@ function AdminScreen({ drinks, cats, settings, activeTab, onTabChange, onBack, o
       <div style={{flex:1,overflowY:'auto',minHeight:0}}>
         {activeTab==="drinks"     && <DrinksTab drinks={drinks} onEdit={onEdit} onNew={onNew} onDelete={onDelete} onReorder={onReorder} onToggleVisible={onToggleVisible} onSave={onSaveDrinks} />}
         {activeTab==="categories" && <CategoriesTab cats={cats} onToggle={onToggleCat} onUpdate={onUpdateCat} onAdd={onAddCat} onReorder={onReorderCats} />}
-        {activeTab==="orders"     && <AdminOrdersTab onOrderDeleted={onOrderDeleted} />}
+        {activeTab==="orders"     && <AdminOrdersTab onOrderDeleted={onOrderDeleted} drinks={drinks} settings={settings} />}
         {activeTab==="settings"   && <SettingsTab settings={settings} drinks={drinks} onSave={onSaveSettings} />}
       </div>
     </div>
@@ -1680,9 +1699,107 @@ function CategoriesTab({ cats, onToggle, onUpdate, onAdd, onReorder }) {
 }
 
 // ─── ADMIN ORDERS ─────────────────────────────────────────────
-function AdminOrdersTab({ onOrderDeleted }) {
+// ─── 관리자: 주문 직접 넣기 (앱으로 주문이 어렵거나 누락된 사람 대신) ─────────
+// 한도·마감 시간과 상관없이 저장. 그 사람 이름으로 저장돼 그 사람의 '내 주문 내역'과 월 사용액에 들어감
+function AdminOrderForm({ drinks=[], settings={}, onCancel, onSaved }) {
+  const today = localDateStr();
+  const nowSlot = (()=>{ const n=new Date(); const m=Math.ceil((n.getHours()*60+n.getMinutes())/10)*10; const t=`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; return ALL_TIME_OPTIONS.includes(t)?t:ALL_TIME_OPTIONS[0]; })();
+  const list = drinks.filter(d=>d && d.name);
+  const newItem = () => ({ drinkId: list[0]?.id || '', size: 0, qty: 1 });
+  const [name,setName]=useState('');
+  const [takeout,setTakeout]=useState(false);
+  const [location,setLocation]=useState('');
+  const [extra,setExtra]=useState('');
+  const [date,setDate]=useState(today);
+  const [time,setTime]=useState(nowSlot);
+  const [items,setItems]=useState([newItem()]);
+  const [notify,setNotify]=useState(!!(settings.telegram?.enabled||settings.kakao?.enabled));
+  const [busy,setBusy]=useState(false);
+  const [err,setErr]=useState('');
+  const [usage,setUsage]=useState(null);
+  useEffect(()=>{ getDailyData().then(setUsage); },[]);
+  const lines = items.map(it=>{ const d=list.find(x=>String(x.id)===String(it.drinkId)); const sz=d?.sizes?.[it.size]||d?.sizes?.[0]||{label:'-',price:0}; const unit=(Number(d?.price)||0)+(Number(sz.price)||0); return { d, sz, qty:it.qty, price:unit*it.qty }; });
+  const total = lines.reduce((s,l)=>s+l.price,0);
+  const cups = lines.reduce((s,l)=>s+l.qty,0);
+  const up = (i,k,v) => setItems(p=>p.map((x,j)=>j===i?{...x,[k]:v,...(k==='drinkId'?{size:0}:{})}:x));
+  const save = async () => {
+    if (!name.trim()) { setErr('주문자 이름을 입력해 주세요'); return; }
+    if (!takeout && !location.trim()) { setErr('배달 장소를 입력해 주세요'); return; }
+    if (lines.some(l=>!l.d)) { setErr('음료를 골라 주세요'); return; }
+    setErr(''); setBusy(true);
+    const d = new Date(date+'T00:00:00');
+    const label = `${date===today?'오늘 ':''}${d.getMonth()+1}월 ${d.getDate()}일 (${WDAY[d.getDay()]})`;
+    // 주문 시각: 오늘이면 지금, 다른 날이면 그날 배달 시간 (일별 현황·월 사용액이 그날로 잡히게)
+    const orderTime = date===today ? new Date().toISOString() : new Date(`${date}T${time}:00`).toISOString();
+    const order = { id:Date.now(), name:name.trim(), location:takeout?'🛍️ 테이크아웃: 1층 통합교육지원반':location.trim(), extraRequest:extra.trim(), deliveryDate:date, deliveryTime:time, deliveryLabel:label,
+      items:lines.map(l=>({name:l.d.name,size:l.sz.label,qty:l.qty,options:[],price:l.price})), totalPrice:total, orderTime, status:'주문완료', bonusCouponCode:null, adminCreated:true, adminCreatedAt:new Date().toISOString() };
+    try {
+      const ref = await addDoc(collection(db,'orders'),{...order,userName:order.name});
+      if (notify) {
+        const msg = '🛠 [관리자 입력]\n' + buildAdminMsg({name:order.name,location:order.location,extraRequest:order.extraRequest,deliveryLabel:label,deliveryTime:time}, lines.map(l=>({drink:l.d,selectedSize:l.sz,qty:l.qty,totalPrice:l.price,optionChoices:{}})), total, settings.school?.name||'');
+        if (settings.telegram?.enabled && settings.telegram.token) await sendTelegram(settings.telegram.token, settings.telegram.chatId, msg);
+        if (settings.kakao?.enabled && settings.kakao.accessToken) await sendKakao(settings.kakao.accessToken, msg);
+      }
+      alert(`✅ ${order.name}님 주문을 넣었어요\n\n${label} ${time} · ${cups}잔 · ${fmt(total)}`);
+      onSaved({...order,userName:order.name,id:ref.id});
+    } catch (e) { setErr('저장 실패: '+(e?.message||'네트워크를 확인해 주세요')); }
+    setBusy(false);
+  };
+  const slotUsed = date===today && usage ? (usage.slotCounts?.[time]||0) : null;
+  const sel = {...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0};
+  return (
+    <div style={{flex:1,overflowY:'auto',minHeight:0,padding:16}}>
+      <div style={{fontSize:16,fontWeight:800,marginBottom:4}}>➕ 주문 직접 넣기</div>
+      <div style={{fontSize:12,color:'#888',marginBottom:14,lineHeight:1.6}}>앱으로 주문이 어렵거나 누락된 사람 대신 넣는 주문이에요. 주문 접수 시간·10분 한도·하루 한도·월 한도와 상관없이 저장되고, 목록에 '🛠 관리자 입력'으로 표시돼요.</div>
+      <div style={S.fLabel}>주문자 이름</div>
+      <input value={name} onChange={e=>setName(e.target.value)} placeholder="학생·선생님 이름 (앱에 쓰는 이름과 똑같이)" style={S.mInput} />
+      <div style={S.fLabel}>수령 방법</div>
+      <div style={{display:'flex',gap:8,marginBottom:14}}>
+        {[{v:false,l:'🚚 배달'},{v:true,l:'🛍️ 테이크아웃'}].map(o=><button key={o.l} onClick={()=>setTakeout(o.v)} style={{flex:1,padding:'10px 0',border:`2px solid ${takeout===o.v?P:'#e0e0e0'}`,borderRadius:12,background:takeout===o.v?PLIGHT:'#fff',color:takeout===o.v?P:'#555',fontWeight:700,fontSize:14,cursor:'pointer'}}>{o.l}</button>)}
+      </div>
+      {!takeout&&<><div style={S.fLabel}>배달 장소</div><input value={location} onChange={e=>setLocation(e.target.value)} placeholder="예) 3학년 2반, 교무실" style={S.mInput} /></>}
+      <div style={{display:'flex',gap:8,marginBottom:6}}>
+        <div style={{flex:1,minWidth:0}}><div style={S.fLabel}>날짜</div><input type="date" value={date} onChange={e=>setDate(e.target.value||today)} style={sel} /></div>
+        <div style={{flex:1,minWidth:0}}><div style={S.fLabel}>{takeout?'수령':'배달'} 시간</div><select value={time} onChange={e=>setTime(e.target.value)} style={sel}>{ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}</select></div>
+      </div>
+      {usage&&date===today&&<div style={{fontSize:11,color:'#888',marginBottom:14}}>참고: 오늘 {usage.count||0}잔 / 하루 {settings.dailyLimit??15}잔 · {time}에 {slotUsed}잔 / 10분당 {settings.slotLimit??3}잔 (관리자 입력은 넘어도 저장돼요)</div>}
+      {date!==today&&<div style={{fontSize:11,color:'#e65100',marginBottom:14}}>오늘이 아닌 날짜예요. 그날 주문으로 기록됩니다.</div>}
+      <div style={S.fLabel}>음료</div>
+      {items.map((it,i)=>{ const l=lines[i]; return (
+        <div key={i} style={{background:'#f8f8f8',borderRadius:12,padding:10,marginBottom:8}}>
+          <select value={it.drinkId} onChange={e=>up(i,'drinkId',e.target.value)} style={{...sel,marginBottom:8}}>
+            {list.map(d=><option key={d.id} value={d.id}>{d.name}{d.visible===false?' (숨김)':''} · {fmt(d.price)}</option>)}
+          </select>
+          <div style={{display:'flex',gap:8,alignItems:'center'}}>
+            <select value={it.size} onChange={e=>up(i,'size',Number(e.target.value))} style={{...sel,flex:1}}>
+              {(l.d?.sizes||[]).map((z,zi)=><option key={zi} value={zi}>{z.label}{z.price?` (+${fmt(z.price)})`:''}</option>)}
+            </select>
+            <button onClick={()=>up(i,'qty',Math.max(1,it.qty-1))} style={{width:32,height:32,borderRadius:16,border:'1px solid #ccc',background:'#fff',fontSize:16,cursor:'pointer'}}>−</button>
+            <span style={{minWidth:18,textAlign:'center',fontWeight:700}}>{it.qty}</span>
+            <button onClick={()=>up(i,'qty',it.qty+1)} aria-label="수량 늘리기" style={{width:32,height:32,borderRadius:16,border:'1px solid #ccc',background:'#fff',fontSize:16,cursor:'pointer'}}>+</button>
+            {items.length>1&&<button onClick={()=>setItems(p=>p.filter((_,j)=>j!==i))} style={{border:'none',background:'none',color:'#c62828',fontSize:13,cursor:'pointer'}}>삭제</button>}
+          </div>
+          <div style={{textAlign:'right',fontSize:12,color:P,fontWeight:700,marginTop:6}}>{fmt(l.price)}</div>
+        </div>
+      ); })}
+      <button onClick={()=>setItems(p=>[...p,newItem()])} style={{width:'100%',padding:'9px 0',border:'1.5px dashed #ccc',borderRadius:12,background:'#fff',color:'#555',fontSize:13,fontWeight:600,cursor:'pointer',marginBottom:14}}>+ 음료 추가</button>
+      <div style={S.fLabel}>요청사항 · 옵션 (선택)</div>
+      <input value={extra} onChange={e=>setExtra(e.target.value)} placeholder="예) 샷 추가, 빨대 빼주세요" style={S.mInput} />
+      {(settings.telegram?.enabled||settings.kakao?.enabled)&&<label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'#444',marginBottom:12,cursor:'pointer'}}><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)} /> 알림(텔레그램·카카오톡)도 보내기</label>}
+      <div style={{display:'flex',justifyContent:'space-between',padding:'10px 0',borderTop:'1px solid #eee',marginBottom:10}}><span style={{fontWeight:700}}>합계 {cups}잔</span><span style={{fontWeight:800,color:P,fontSize:16}}>{fmt(total)}</span></div>
+      {err&&<div style={{color:'#c62828',fontSize:13,marginBottom:10}}>⚠️ {err}</div>}
+      <div style={{display:'flex',gap:8}}>
+        <button onClick={onCancel} disabled={busy} style={{flex:1,height:46,borderRadius:23,border:'1px solid #ddd',background:'#f5f5f5',fontWeight:700,cursor:'pointer',color:'#333'}}>취소</button>
+        <button onClick={save} disabled={busy} style={{flex:2,height:46,borderRadius:23,border:'none',background:P,color:'#fff',fontWeight:800,fontSize:15,cursor:'pointer',opacity:busy?0.6:1}}>{busy?'저장 중…':'🛠 주문 넣기'}</button>
+      </div>
+    </div>
+  );
+}
+function AdminOrdersTab({ onOrderDeleted, drinks=[], settings={} }) {
   const [orders,setOrders]=useState(null);
   const [subTab,setSubTab]=useState('daily');
+  const [adding,setAdding]=useState(false);
+  const [custMonth,setCustMonth]=useState(()=>localDateStr().slice(0,7));
   const [open,setOpen]=useState({});
   const [delConfirm,setDelConfirm]=useState(null);
   useEffect(()=>{ getAllOrders().then(setOrders); },[]);
@@ -1693,6 +1810,7 @@ function AdminOrdersTab({ onOrderDeleted }) {
     setDelConfirm(null);
     if (onOrderDeleted) onOrderDeleted();
   };
+  if (adding) return <AdminOrderForm drinks={drinks} settings={settings} onCancel={()=>setAdding(false)} onSaved={o=>{ setOrders(p=>[o,...(p||[])]); setAdding(false); if (onOrderDeleted) onOrderDeleted(); }} />;
   if (!orders) return <div style={S.empty}>로딩 중...<br/><span style={{fontSize:12,color:'#aaa'}}>전체 주문 내역을 불러오는 중</span></div>;
   if (delConfirm!==null) return (
     <div style={S.overlay}><div style={{background:'#fff',borderRadius:20,padding:24,width:270,margin:'auto',textAlign:'center'}}>
@@ -1706,18 +1824,27 @@ function AdminOrdersTab({ onOrderDeleted }) {
     </div></div>
   );
 
+  // 쿠폰으로 접수된 주문은 '🎟 쿠폰' 탭으로 따로 빼고, 나머지 탭·합계는 일반 주문만
+  const couponOrders=orders.filter(o=>o.bonusCouponCode);
+  const normalOrders=orders.filter(o=>!o.bonusCouponCode);
   const today=new Date().toISOString().split('T')[0];
   const thisMonth=today.substring(0,7);
-  const todayCnt=orders.filter(o=>o.orderTime?.startsWith(today)).length;
-  const totalRevenue=orders.reduce((s,o)=>s+(o.totalPrice||0),0);
-  const monthRevenue=orders.filter(o=>o.orderTime?.startsWith(thisMonth)).reduce((s,o)=>s+(o.totalPrice||0),0);
+  const todayCnt=normalOrders.filter(o=>o.orderTime?.startsWith(today)).length;
+  const totalRevenue=normalOrders.reduce((s,o)=>s+(o.totalPrice||0),0);
+  const monthRevenue=normalOrders.filter(o=>o.orderTime?.startsWith(thisMonth)).reduce((s,o)=>s+(o.totalPrice||0),0);
 
-  const byDate=groupByDate(orders);
-  const byMon=groupByMonth(orders);
-  const byCust=groupByCustomer(orders);
+  const byDate=groupByDate(normalOrders);
+  const byMon=groupByMonth(normalOrders);
+  // 주문자별: 고른 달의 일반 주문 합계 (월 한도와 같은 기준)
+  const custMonths=[...new Set(normalOrders.map(o=>(o.orderTime||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  if (!custMonths.includes(custMonth)) custMonths.unshift(custMonth);
+  const byCust=groupByCustomer(normalOrders.filter(o=>(o.orderTime||'').startsWith(custMonth)));
+  const mLimit=monthlyLimitOf(settings);
+  const byCoupon=groupByDate(couponOrders);
+  const couponKeys=Object.keys(byCoupon).sort().reverse();
   const dateKeys=Object.keys(byDate).sort().reverse();
   const monKeys=Object.keys(byMon).sort().reverse();
-  const custKeys=Object.keys(byCust).sort();
+  const custKeys=Object.keys(byCust).sort((a,b)=>byCust[b].reduce((s,o)=>s+(o.totalPrice||0),0)-byCust[a].reduce((s,o)=>s+(o.totalPrice||0),0) || a.localeCompare(b));
 
   const toggle=(k)=>setOpen(p=>({...p,[k]:!p[k]}));
 
@@ -1740,6 +1867,7 @@ function AdminOrdersTab({ onOrderDeleted }) {
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
                   <div>
                     <div style={{fontSize:13,fontWeight:700}}>{o.name} → {o.location}</div>
+                    {(o.adminCreated||o.bonusCouponCode)&&<div style={{display:'flex',gap:4,marginTop:3}}>{o.adminCreated&&<span style={{fontSize:10,fontWeight:700,padding:'1px 6px',borderRadius:6,background:'#e3f2fd',color:'#1565c0'}}>🛠 관리자 입력</span>}{o.bonusCouponCode&&<span style={{fontSize:10,fontWeight:700,padding:'1px 6px',borderRadius:6,background:'#fff3e0',color:'#e65100'}}>🎟 {o.bonusCouponCode}</span>}</div>}
                     <div style={{fontSize:11,color:'#888',marginTop:2}}>📅 {cleanLabel(o.deliveryLabel)} {o.deliveryTime}</div>
                     {o.extraRequest&&<div style={{fontSize:11,color:'#666',marginTop:1}}>📝 {o.extraRequest}</div>}
                     <div style={{fontSize:11,color:'#bbb',marginTop:2}}>{o.orderTime?new Date(o.orderTime).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):''} 주문</div>
@@ -1766,7 +1894,7 @@ function AdminOrdersTab({ onOrderDeleted }) {
     <div style={{display:'flex',flexDirection:'column',flex:1,minHeight:0}}>
       {/* 요약 카드 */}
       <div style={{display:'flex',gap:8,padding:'12px 16px',flexShrink:0}}>
-        {[{label:'전체 주문',val:`${orders.length}건`,sub:fmt(totalRevenue)},{label:'이번달',val:`${(byMon[thisMonth]||[]).length}건`,sub:fmt(monthRevenue)},{label:'오늘',val:`${todayCnt}건`,sub:''}].map(c=>(
+        {[{label:'일반 전체',val:`${normalOrders.length}건`,sub:fmt(totalRevenue)},{label:'이번달',val:`${(byMon[thisMonth]||[]).length}건`,sub:fmt(monthRevenue)},{label:'오늘',val:`${todayCnt}건`,sub:''},{label:'🎟 쿠폰',val:`${couponOrders.length}건`,sub:''}].map(c=>(
           <div key={c.label} style={{flex:1,background:'#f0faf4',borderRadius:12,padding:'10px 8px',textAlign:'center'}}>
             <div style={{fontSize:10,color:'#888',marginBottom:2}}>{c.label}</div>
             <div style={{fontSize:16,fontWeight:800,color:P}}>{c.val}</div>
@@ -1774,9 +1902,12 @@ function AdminOrdersTab({ onOrderDeleted }) {
           </div>
         ))}
       </div>
+      <div style={{padding:'0 16px 10px',flexShrink:0}}>
+        <button onClick={()=>setAdding(true)} style={{width:'100%',height:42,borderRadius:21,border:`1.5px dashed ${P}`,background:PLIGHT,color:P,fontSize:14,fontWeight:700,cursor:'pointer'}}>➕ 주문 직접 넣기 (관리자)</button>
+      </div>
       {/* 서브탭 */}
       <div style={{display:'flex',borderBottom:'2px solid #f0f0f0',flexShrink:0}}>
-        {[{id:'daily',label:'📅 일별'},{id:'monthly',label:'🗓 월별'},{id:'customer',label:'👤 주문자별'}].map(t=>(
+        {[{id:'daily',label:'📅 일별'},{id:'monthly',label:'🗓 월별'},{id:'customer',label:'👤 주문자별'},{id:'coupon',label:`🎟 쿠폰 (${couponOrders.length})`}].map(t=>(
           <button key={t.id} onClick={()=>setSubTab(t.id)} style={{flex:1,padding:'10px 4px',border:'none',background:'none',fontSize:12,fontWeight:700,cursor:'pointer',color:'#111',borderBottom:`2px solid ${subTab===t.id?P:'transparent'}`,marginBottom:-2}}>{t.label}</button>
         ))}
       </div>
@@ -1788,8 +1919,21 @@ function AdminOrdersTab({ onOrderDeleted }) {
         {subTab==='monthly'&&monKeys.map(k=>(
           <GroupRow key={k} groupKey={`m_${k}`} label={fmtMonth(k)} sub={`${byMon[k].length}건`} orders={byMon[k]} />
         ))}
-        {subTab==='customer'&&custKeys.map(k=>(
-          <GroupRow key={k} groupKey={`c_${k}`} label={`👤 ${k}`} sub={`${byCust[k].length}건`} orders={byCust[k]} />
+        {subTab==='customer'&&(
+          <div style={{padding:'4px 16px 10px'}}>
+            <div style={{display:'flex',gap:6,overflowX:'auto',paddingBottom:4}}>
+              {custMonths.map(m=><button key={m} onClick={()=>setCustMonth(m)} style={{flexShrink:0,padding:'6px 12px',borderRadius:16,border:`1.5px solid ${custMonth===m?P:'#ddd'}`,background:custMonth===m?P:'#fff',color:custMonth===m?'#fff':'#555',fontSize:12,fontWeight:700,cursor:'pointer'}}>{fmtMonth(m)}</button>)}
+            </div>
+            <div style={{fontSize:11,color:'#888',marginTop:6}}>{fmtMonth(custMonth)} 주문자별 합계 · 쿠폰 주문 제외 · {mLimit?`월 한도 ${fmt(mLimit)}`:'월 한도 해제 중'} · 많이 쓴 순</div>
+            {custKeys.length===0&&<div style={{...S.empty,padding:'30px 0'}}>이 달 주문이 없습니다</div>}
+          </div>
+        )}
+        {subTab==='customer'&&custKeys.map(k=>{ const tot=byCust[k].reduce((s,o)=>s+(o.totalPrice||0),0); const over=mLimit&&tot>mLimit; return (
+          <GroupRow key={custMonth+k} groupKey={`c_${custMonth}_${k}`} label={`👤 ${k}${over?' ⚠️':''}`} sub={mLimit?`한도 ${fmt(mLimit)}${over?' 초과':''}`:fmtMonth(custMonth)} orders={byCust[k]} />
+        ); })}
+        {subTab==='coupon'&&couponOrders.length===0&&<div style={S.empty}>쿠폰으로 접수된 주문이 없습니다</div>}
+        {subTab==='coupon'&&couponKeys.map(k=>(
+          <GroupRow key={k} groupKey={`k_${k}`} label={`🎟 ${fmtDate(k)}`} sub={`쿠폰 ${byCoupon[k].length}건`} orders={byCoupon[k]} />
         ))}
       </div>
     </div>
@@ -2373,6 +2517,31 @@ function SettingsTab({ settings, drinks=[], onSave }) {
       </div>
 
       {/* 하루 주문 수량 한도 */}
+      <SH>💳 1인 월 주문 한도</SH>
+      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
+        <div style={{fontSize:13,color:'#555',marginBottom:10}}>한 사람이 한 달에 주문할 수 있는 금액입니다. 이벤트나 연속 운영 때는 풀어 둘 수 있어요.</div>
+        <div style={{display:'flex',gap:6,marginBottom:10}}>
+          {[{id:'on',label:'적용'},{id:'off',label:'해제'},{id:'period',label:'기간만 해제'}].map(o=>{ const on=(form.monthlyLimitMode||'on')===o.id; return (
+            <button key={o.id} onClick={()=>setForm(p=>({...p,monthlyLimitMode:o.id}))} style={{flex:1,padding:'9px 4px',border:`2px solid ${on?P:'#e0e0e0'}`,borderRadius:10,background:on?PLIGHT:'#fff',color:on?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{o.label}</button>
+          ); })}
+        </div>
+        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:6}}>한도 금액</div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
+          {[10000,15000,20000,30000].map(n=>{ const on=(Number(form.monthlyLimitAmount)||10000)===n; return <button key={n} onClick={()=>setForm(p=>({...p,monthlyLimitAmount:n}))} style={{flex:1,minWidth:64,padding:'7px 0',border:`1.5px solid ${on?P:'#ddd'}`,borderRadius:20,background:on?P:'#fff',color:on?'#fff':'#555',fontSize:12,fontWeight:700,cursor:'pointer'}}>{fmt(n)}</button>; })}
+        </div>
+        <input type="number" min="1000" step="1000" value={form.monthlyLimitAmount??10000} onChange={e=>setForm(p=>({...p,monthlyLimitAmount:Number(e.target.value)||0}))} style={{...S.input,marginBottom:0}} aria-label="월 한도 금액" />
+        {form.monthlyLimitMode==='period' && (
+          <div style={{display:'flex',gap:8,marginTop:10}}>
+            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 시작일</div><input type="date" value={form.monthlyLimitOffStart||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffStart:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
+            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 종료일 (이날까지)</div><input type="date" value={form.monthlyLimitOffEnd||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffEnd:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
+          </div>
+        )}
+        {(()=>{ const lim=monthlyLimitOf(form); const mode=form.monthlyLimitMode||'on';
+          const txt = lim ? (mode==='period' ? `● 지금은 적용 중 (${fmt(lim)}) · ${form.monthlyLimitOffStart||'…'} ~ ${form.monthlyLimitOffEnd||'…'} 동안 해제` : `● 지금 적용 중: 1인 한 달 ${fmt(lim)}`) : (mode==='period' ? `● 지금 해제 중 · ${form.monthlyLimitOffEnd?form.monthlyLimitOffEnd+'까지, 다음 날 자동으로 다시 적용':'종료일 없음'}` : '● 지금 해제 중 · 다시 켤 때까지 한도 없이 주문');
+          return <div style={{fontSize:12,fontWeight:700,color:lim?'#2e7d32':'#e65100',marginTop:10}}>{txt}</div>; })()}
+        <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
+      </div>
+
       <SH>🧋 하루 주문 수량 한도</SH>
       <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
         <div style={{fontSize:13,color:'#555',marginBottom:12}}>하루 전체 주문 가능한 최대 음료 잔 수를 설정합니다</div>
