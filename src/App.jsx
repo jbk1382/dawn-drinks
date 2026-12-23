@@ -978,7 +978,7 @@ export default function App() {
         {xmas && !['admin','adminEdit'].includes(screen) && !missionOpen && <XmasGarland />}
         {xmas && settings.xmasSnow !== false && !snowOff && screen !== 'admin' && screen !== 'adminEdit' && !missionOpen && <Snowfall />}
         {xmas && settings.xmasIntro !== false && showIntro && <XmasIntro schoolName={settings.school?.name || 'Cafe Daun'} onDone={()=>setShowIntro(false)} />}
-        {!["detail","adminEdit"].includes(screen) && (()=>{
+        {!["detail","adminEdit","admin"].includes(screen) && (()=>{
           const dlimit=settings.dailyLimit??15;
           const dRemain=dlimit-dailyCountApp;
           const dPct=Math.min(100,Math.round(dailyCountApp/dlimit*100));
@@ -995,7 +995,7 @@ export default function App() {
             </div>
           );
         })()}
-        {!["detail","adminEdit"].includes(screen) && <BottomNav screen={screen} setScreen={setScreen} cartCount={cartCount} />}
+        {!["detail","adminEdit","admin"].includes(screen) && <BottomNav screen={screen} setScreen={setScreen} cartCount={cartCount} />}
       </div>
     </div>
   );
@@ -1655,7 +1655,7 @@ function AdminScreen({ drinks, cats, settings, activeTab, onTabChange, onBack, o
           <button key={t.id} onClick={()=>onTabChange(t.id)} style={{flex:1,padding:'10px 2px',border:'none',background:'none',fontSize:11,fontWeight:700,cursor:'pointer',color:'#111',borderBottom:`2px solid ${activeTab===t.id?P:'transparent'}`,marginBottom:-2}}>{t.label}</button>
         ))}
       </div>
-      <div style={{flex:1,overflowY:'auto',minHeight:0}}>
+      <div style={{flex:1,overflowY:'auto',minHeight:0,display:'flex',flexDirection:'column'}}>
         {activeTab==="drinks"     && <DrinksTab drinks={drinks} onEdit={onEdit} onNew={onNew} onDelete={onDelete} onReorder={onReorder} onToggleVisible={onToggleVisible} onSave={onSaveDrinks} />}
         {activeTab==="categories" && <CategoriesTab cats={cats} onToggle={onToggleCat} onUpdate={onUpdateCat} onAdd={onAddCat} onReorder={onReorderCats} />}
         {activeTab==="orders"     && <AdminOrdersTab onOrderDeleted={onOrderDeleted} drinks={drinks} settings={settings} />}
@@ -1676,29 +1676,27 @@ function DrinksTab({ drinks, onEdit, onNew, onDelete, onReorder, onToggleVisible
         <span style={{fontSize:12.5,color:'#c62828',fontWeight:700}}>비정상·이름 없는 메뉴 {badCount}개 발견</span>
         <button onClick={cleanBad} style={{padding:'8px 14px',border:'none',borderRadius:16,background:'#e53935',color:'#fff',fontSize:12.5,fontWeight:800,cursor:'pointer',flexShrink:0}}>모두 삭제</button>
       </div>}
+      {drinks.length>0&&<div style={{display:'flex',justifyContent:'space-between',fontSize:12,color:'#888',padding:'12px 2px 4px'}}><span>메뉴 {drinks.filter(Boolean).length}개 · 숨김 {drinks.filter(d=>d&&d.visible===false).length}개</span><span>스위치 = 손님 화면에 보이기</span></div>}
       {drinks.length===0&&<div style={S.empty}>등록된 음료가 없습니다</div>}
       {(drinks||[]).map((d,di)=>( d ? (
-        <div key={d.id} style={{display:'flex',alignItems:'center',gap:6,padding:'10px 0',borderBottom:'1px solid #f5f5f5',opacity:d.visible===false?0.4:1}}>
+        <div key={d.id} style={{display:'flex',alignItems:'center',gap:8,padding:'10px 0',borderBottom:'1px solid #f5f5f5',opacity:d.visible===false?0.55:1}}>
           {/* 순서 ↑↓ */}
           <div style={{display:'flex',flexDirection:'column',gap:2,flexShrink:0}}>
             <button onClick={()=>{if(di>0){const a=[...drinks];[a[di-1],a[di]]=[a[di],a[di-1]];onReorder(a);}}} disabled={di===0} style={{width:24,height:24,border:'1px solid #ddd',borderRadius:5,background:di===0?'#f5f5f5':'#fff',cursor:di===0?'default':'pointer',fontSize:10,color:di===0?'#ccc':'#555',display:'flex',alignItems:'center',justifyContent:'center'}}>↑</button>
             <button onClick={()=>{if(di<drinks.length-1){const a=[...drinks];[a[di],a[di+1]]=[a[di+1],a[di]];onReorder(a);}}} disabled={di===drinks.length-1} style={{width:24,height:24,border:'1px solid #ddd',borderRadius:5,background:di===drinks.length-1?'#f5f5f5':'#fff',cursor:di===drinks.length-1?'default':'pointer',fontSize:10,color:di===drinks.length-1?'#ccc':'#555',display:'flex',alignItems:'center',justifyContent:'center'}}>↓</button>
           </div>
           <DrinkImg src={d.image} alt="" style={{width:50,height:50,borderRadius:10,objectFit:'cover',background:'#f5f5f5',flexShrink:0}} />
-          <div style={{flex:1,minWidth:0}}>
+          <div style={{flex:1,minWidth:0,textAlign:'left'}}>
             <div style={{fontWeight:700,fontSize:13,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:(d.name||'').trim()?'#111':'#e53935'}}>{(d.name||'').trim()||'(이름 없는 메뉴)'}</div>
-            <div style={{fontSize:11,color:'#888',display:'flex',gap:4,marginTop:2}}>
-              <span>{d.sizes?.[0]?.price?.toLocaleString()}원~</span>
+            <div style={{fontSize:11,color:'#888',display:'flex',flexWrap:'wrap',columnGap:6,whiteSpace:'nowrap',marginTop:2}}>
+              {d.visible===false?<span style={{color:'#e53935',fontWeight:700}}>숨김</span>:<span>{(()=>{ const ps=(d.sizes||[]).map(z=>z.price).filter(v=>v>0); return ps.length?Math.min(...ps).toLocaleString()+'원~':'가격 미정'; })()}</span>}
               {d.dailyMax>0&&<span style={{color:'#1565c0'}}>일{d.dailyMax}잔</span>}
               {d.tagsEnabled!==false&&d.tags?.length>0&&<span style={{color:'#e65100'}}>{d.tagLabel||d.tags[0]}</span>}
             </div>
           </div>
-          {/* 숨김 토글 */}
-          <button onClick={()=>onToggleVisible(d.id)} title={d.visible===false?'숨김 중 (클릭시 표시)':'표시 중 (클릭시 숨김)'} style={{width:32,height:32,borderRadius:8,border:`1px solid ${d.visible===false?'#ffcdd2':'#c8e6c9'}`,background:d.visible===false?'#ffebee':'#e8f5e9',cursor:'pointer',fontSize:15,flexShrink:0}}>
-            {d.visible===false?'🙈':'👁️'}
-          </button>
           <button onClick={()=>onEdit(d)} style={{...S.editBtn,flexShrink:0}}>수정</button>
-          <button onClick={()=>setConfirm(d.id||di)} style={{...S.delBtn,flexShrink:0,minWidth:36}}>삭제</button>
+          <Tog on={d.visible!==false} color={P} onChange={()=>onToggleVisible(d.id)} />
+          <button onClick={()=>setConfirm(d.id||di)} aria-label="삭제" title="삭제" style={{width:30,height:30,flexShrink:0,border:'none',borderRadius:8,background:'transparent',color:'#bbb',fontSize:16,cursor:'pointer'}}>🗑</button>
         </div>
       ) : null))}
       {confirm!==null&&confirm!==undefined&&<div style={S.overlay}><div style={{background:'#fff',borderRadius:20,padding:24,width:260,margin:'auto'}}><div style={{fontWeight:700,textAlign:'center',marginBottom:4}}>음료를 삭제할까요?</div><div style={{fontSize:13,color:'#888',textAlign:'center',marginBottom:20}}>삭제 후 복구할 수 없습니다</div><div style={{display:'flex',gap:10}}><button onClick={()=>setConfirm(null)} style={{flex:1,height:44,borderRadius:22,border:'1px solid #ddd',background:'#f5f5f5',cursor:'pointer',fontWeight:600,color:'#333'}}>취소</button><button onClick={()=>{onDelete(confirm);setConfirm(null);}} style={{flex:1,height:44,borderRadius:22,border:'2px solid #e53935',background:'#fff0f0',color:'#c62828',fontWeight:700,cursor:'pointer'}}>삭제</button></div></div></div>}
@@ -2166,6 +2164,22 @@ function CouponManager() {
     </div>
   );
 }
+const SET_GROUPS=[{id:'ops',label:'⏰ 운영'},{id:'event',label:'🎉 행사·이벤트'},{id:'look',label:'🎨 화면'},{id:'etc',label:'🔔 알림·보안'}];
+// 관리자 설정 카드: 제목 줄을 누르면 펼치고 접음. 오른쪽에 지금 상태(켜짐·꺼짐·값) 표시
+function SetCard({ title, badge, open, onToggle, children }) {
+  const tone = { on:['#e8f5e9','#2e7d32'], off:['#f2f2f2','#999'], orange:['#fff3e0','#e65100'], red:['#ffebee','#c62828'], info:[PLIGHT,P] };
+  const [bg,fg] = badge ? (tone[badge[1]]||tone.info) : [];
+  return (
+    <div style={{border:'1px solid #ececec',borderRadius:14,marginBottom:10,background:'#fff',overflow:'hidden',boxShadow:open?'0 2px 10px rgba(0,0,0,0.05)':'none'}}>
+      <button onClick={onToggle} aria-expanded={open} style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'13px 14px',border:'none',background:open?'#fafafa':'#fff',cursor:'pointer',textAlign:'left',color:'#222'}}>
+        <span style={{flex:1,fontSize:14,fontWeight:700}}>{title}</span>
+        {badge&&badge[0]&&<span style={{fontSize:11,fontWeight:700,padding:'3px 9px',borderRadius:10,background:bg,color:fg,maxWidth:150,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{badge[0]}</span>}
+        <span style={{color:'#aaa',fontSize:12,transform:open?'rotate(180deg)':'none',transition:'transform 0.2s'}}>▼</span>
+      </button>
+      {open&&<div style={{padding:'12px 14px 14px',borderTop:'1px solid #f3f3f3'}}>{children}</div>}
+    </div>
+  );
+}
 function SettingsTab({ settings, drinks=[], onSave }) {
   const [form,setForm]=useState({...INIT_SETTINGS,...settings,school:{...INIT_SETTINGS.school,...settings.school},banner:{...INIT_SETTINGS.banner,...settings.banner},deliveryHours:{...INIT_DH,...settings.deliveryHours},themeId:settings.themeId||'green',dailyLimit:settings.dailyLimit??15,slotLimit:settings.slotLimit??3,orderStartEnabled:settings.orderStartEnabled??false,orderStartTime:settings.orderStartTime||'08:00',quizEnabled:settings.quizEnabled??false,quizTitle:settings.quizTitle||INIT_SETTINGS.quizTitle,quizQuestions:(settings.quizQuestions&&settings.quizQuestions.length)?settings.quizQuestions:INIT_SETTINGS.quizQuestions,consentText:settings.consentText??INIT_SETTINGS.consentText});
   const [saved,setSaved]=useState(false);
@@ -2174,11 +2188,11 @@ function SettingsTab({ settings, drinks=[], onSave }) {
   const [bannerImgRef]=useState({current:null});
 
   const save=()=>{ onSave(form); setSaved(true); setTimeout(()=>setSaved(false),2000); };
-  const [xmasSaved,setXmasSaved]=useState(false);
-  const [closedSaved,setClosedSaved]=useState(false);
-  const CLOSED_KEYS=['closedEnabled','closedReason','closedStart','closedEnd','closedTitle','closedMessage','closedReopen'];
-  const saveClosed=()=>{ const x={}; CLOSED_KEYS.forEach(k=>{ x[k]=form[k]; }); onSave({...settings,...x}); setClosedSaved(true); setTimeout(()=>setClosedSaved(false),2000); };
-  const saveXmas=()=>{ const x={}; Object.keys(XMAS_DEFAULTS).forEach(k=>{ x[k]=form[k]; }); onSave({...settings,...x}); setXmasSaved(true); setTimeout(()=>setXmasSaved(false),2000); };
+  const [group,setGroup]=useState('ops');
+  const [openCards,setOpenCards]=useState({closed:true});
+  const toggleCard=(k)=>setOpenCards(p=>({...p,[k]:!p[k]}));
+  const [baseline,setBaseline]=useState(()=>JSON.stringify(form));
+  const dirty=JSON.stringify(form)!==baseline;
   const upSchool=(k,v)=>setForm(p=>({...p,school:{...p.school,[k]:v}}));
   const upBanner=(k,v)=>setForm(p=>({...p,banner:{...p.banner,[k]:v}}));
   const upDH=(day,k,v)=>setForm(p=>({...p,deliveryHours:{...p.deliveryHours,[day]:{...p.deliveryHours[day],[k]:v}}}));
@@ -2203,535 +2217,519 @@ function SettingsTab({ settings, drinks=[], onSave }) {
   const imgFileRef=useRef();
 
   return (
-    <div style={{flex:1,overflowY:'auto',minHeight:0,padding:16}}>
-
-      {/* 휴무 모드 (맨 위, 따로 저장) */}
-      <SH>🏖️ 휴무 모드</SH>
-      {(()=>{ const on=!!form.closedEnabled; const t=localDateStr(); const ci=closedInfo(form);
-        const st = !on ? {t:'꺼져 있어요 (평소처럼 운영)',c:'#888'} : (form.closedStart&&t<form.closedStart) ? {t:`${form.closedStart}부터 닫혀요`,c:'#e65100'} : (form.closedEnd&&t>form.closedEnd) ? {t:'기간이 끝나 다시 열렸어요',c:'#888'} : {t:`지금 닫혀 있어요${form.closedEnd?` (${form.closedEnd}까지, 다음 날 자동으로 열림)`:' (끌 때까지)'}`,c:'#c62828'};
-        const lab={fontSize:12,fontWeight:600,color:'#555',margin:'10px 0 4px'}; const inp={...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0};
-        return (
-        <div style={{background:'#f3f7fc',border:'1.5px solid #cfe0f3',borderRadius:14,padding:14,marginBottom:20}}>
-          <div style={{fontSize:12,color:'#666',marginBottom:10,lineHeight:1.6}}>방학·시험 기간처럼 운영하지 않을 때 켜 두세요. 손님에게는 안내 화면만 보이고, 관리자는 안내 화면 구석의 ⚙️로 들어올 수 있어요.</div>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'4px 0'}}><span style={{fontSize:13,fontWeight:700}}>휴무 모드 사용</span><Tog on={on} color={P} onChange={()=>setForm(p=>({...p,closedEnabled:!on}))} /></div>
-          <div style={{fontSize:12,fontWeight:700,color:st.c,margin:'4px 0 6px'}}>● {st.t}</div>
-          <div style={lab}>쉬는 이유</div>
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
-            {Object.entries({winter:'☃️ 겨울방학',summer:'🏖️ 여름방학',exam:'📚 시험 기간',other:'🔧 임시 휴무'}).map(([k,l])=>{ const sel=(form.closedReason||'winter')===k; return <button key={k} onClick={()=>setForm(p=>({...p,closedReason:k}))} style={{padding:'8px 4px',border:`2px solid ${sel?P:'#e0e0e0'}`,borderRadius:10,background:sel?PLIGHT:'#fff',color:sel?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{l}</button>; })}
-          </div>
-          <div style={{display:'flex',gap:8}}>
-            <div style={{flex:1,minWidth:0}}><div style={lab}>닫는 날 (비우면 바로)</div><input type="date" value={form.closedStart||''} onChange={e=>setForm(p=>({...p,closedStart:e.target.value}))} style={inp} /></div>
-            <div style={{flex:1,minWidth:0}}><div style={lab}>이날까지 닫음</div><input type="date" value={form.closedEnd||''} onChange={e=>setForm(p=>({...p,closedEnd:e.target.value}))} style={inp} /></div>
-          </div>
-          <div style={lab}>다시 여는 날 안내 (선택)</div>
-          <input value={form.closedReopen||''} onChange={e=>setForm(p=>({...p,closedReopen:e.target.value}))} placeholder="예) 3월 4일" style={inp} />
-          <div style={lab}>안내 제목 (비우면 기본 문구)</div>
-          <input value={form.closedTitle||''} onChange={e=>setForm(p=>({...p,closedTitle:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).title} style={inp} />
-          <div style={lab}>안내 문구 (비우면 기본 문구)</div>
-          <textarea value={form.closedMessage||''} onChange={e=>setForm(p=>({...p,closedMessage:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).message} rows={2} style={{...inp,resize:'vertical',fontFamily:'inherit'}} />
-          <div style={lab}>손님 화면 미리보기</div>
-          <div style={{height:300,borderRadius:14,overflow:'hidden',border:'1px solid #e0e0e0',display:'flex'}}><ClosedScreen info={ci} schoolName={form.school?.name||'Cafe Daun'} onAdmin={()=>{}} /></div>
-          <button onClick={saveClosed} style={{width:'100%',height:44,marginTop:12,borderRadius:22,border:'none',background:closedSaved?'#4caf50':P,color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer'}}>{closedSaved?'✅ 저장 완료':'🏖️ 휴무 설정 저장'}</button>
-          <div style={{fontSize:11,color:'#888',marginTop:6,textAlign:'center'}}>이 버튼은 휴무 설정만 저장해요 (다른 설정은 그대로)</div>
-        </div>
-      ); })()}
-
-      {/* 크리스마스 에디션 (맨 위, 따로 저장) */}
-      <SH>🎄 크리스마스 에디션</SH>
-      <div style={{background:'#fff4f2',border:'1.5px solid #f3c4c4',borderRadius:14,padding:14,marginBottom:20}}>
-        <XmasSettings form={form} setForm={setForm} themeColor={P} Toggle={Tog} inputStyle={{...S.input,marginBottom:0}} />
-        <button onClick={saveXmas} style={{width:'100%',height:44,marginTop:12,borderRadius:22,border:'none',background:xmasSaved?'#4caf50':'#b3202a',color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer'}}>{xmasSaved?'✅ 저장 완료':'🎄 크리스마스 설정 저장'}</button>
-        <div style={{fontSize:11,color:'#888',marginTop:6,textAlign:'center'}}>이 버튼은 크리스마스 설정만 저장해요 (다른 설정은 그대로)</div>
+    <div style={{flex:1,display:'flex',flexDirection:'column',minHeight:0}}>
+      {/* 설정 묶음 고르기 */}
+      <div style={{display:'flex',gap:6,padding:'10px 12px',borderBottom:'1px solid #f0f0f0',flexShrink:0,overflowX:'auto'}}>
+        {SET_GROUPS.map(g=><button key={g.id} onClick={()=>setGroup(g.id)} style={{flexShrink:0,padding:'7px 12px',borderRadius:16,border:`1.5px solid ${group===g.id?P:'#e0e0e0'}`,background:group===g.id?P:'#fff',color:group===g.id?'#fff':'#555',fontSize:12,fontWeight:700,cursor:'pointer'}}>{g.label}</button>)}
       </div>
-
-      {/* 학교 정보 */}
-      <SH>🏫 학교 정보</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:20}}>
-        <div style={{fontSize:12,color:'#888',marginBottom:10}}>홈 화면에 표시될 학교 아이콘과 이름</div>
-        <div style={{display:'flex',gap:10,alignItems:'center',marginBottom:10}}>
-          <EmojiPicker value={form.school?.icon||'🏫'} onChange={v=>upSchool('icon',v)} />
-          <input value={form.school?.name||''} onChange={e=>upSchool('name',e.target.value)} placeholder="학교 이름" style={{...S.input,flex:1,marginBottom:0}} />
+      <div style={{flex:1,overflowY:'auto',minHeight:0,padding:'12px 14px 20px'}}>
+      {group==='ops' && <>
+        <SetCard title="🏖️ 휴무 모드" badge={closedActive(form)?['닫혀 있음','red']:form.closedEnabled?['예약됨','orange']:['꺼짐','off']} open={!!openCards['closed']} onToggle={()=>toggleCard('closed')}>
+    {(()=>{ const on=!!form.closedEnabled; const t=localDateStr(); const ci=closedInfo(form);
+      const st = !on ? {t:'꺼져 있어요 (평소처럼 운영)',c:'#888'} : (form.closedStart&&t<form.closedStart) ? {t:`${form.closedStart}부터 닫혀요`,c:'#e65100'} : (form.closedEnd&&t>form.closedEnd) ? {t:'기간이 끝나 다시 열렸어요',c:'#888'} : {t:`지금 닫혀 있어요${form.closedEnd?` (${form.closedEnd}까지, 다음 날 자동으로 열림)`:' (끌 때까지)'}`,c:'#c62828'};
+      const lab={fontSize:12,fontWeight:600,color:'#555',margin:'10px 0 4px'}; const inp={...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0};
+      return (
+      <div>
+        <div style={{fontSize:12,color:'#666',marginBottom:10,lineHeight:1.6}}>방학·시험 기간처럼 운영하지 않을 때 켜 두세요. 손님에게는 안내 화면만 보이고, 관리자는 안내 화면 구석의 ⚙️로 들어올 수 있어요.</div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'4px 0'}}><span style={{fontSize:13,fontWeight:700}}>휴무 모드 사용</span><Tog on={on} color={P} onChange={()=>setForm(p=>({...p,closedEnabled:!on}))} /></div>
+        <div style={{fontSize:12,fontWeight:700,color:st.c,margin:'4px 0 6px'}}>● {st.t}</div>
+        <div style={lab}>쉬는 이유</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+          {Object.entries({winter:'☃️ 겨울방학',summer:'🏖️ 여름방학',exam:'📚 시험 기간',other:'🔧 임시 휴무'}).map(([k,l])=>{ const sel=(form.closedReason||'winter')===k; return <button key={k} onClick={()=>setForm(p=>({...p,closedReason:k}))} style={{padding:'8px 4px',border:`2px solid ${sel?P:'#e0e0e0'}`,borderRadius:10,background:sel?PLIGHT:'#fff',color:sel?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{l}</button>; })}
         </div>
-        <div style={{padding:'8px 12px',background:'#fff',borderRadius:10,fontSize:13,color:P,fontWeight:600}}>미리보기: {form.school?.icon||'🏫'} {form.school?.name||'학교 이름'}</div>
-      </div>
-
-      {/* 앱 테마 */}
-      <div style={{marginBottom:24}}>
-        <div style={{fontSize:15,fontWeight:700,textAlign:'center',marginBottom:4}}>🎨 앱 테마</div>
-        <div style={{width:'100%',height:1,background:'#f0f0f0',marginBottom:16}} />
-        <div style={{fontSize:13,color:'#555',marginBottom:12}}>앱 전체 색상 테마를 선택합니다</div>
-        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-          {THEME_PRESETS.map(t=>(
-            <button key={t.id} onClick={()=>setForm(p=>({...p,themeId:t.id}))} style={{padding:'10px 8px',border:`2px solid ${(form.themeId||'green')===t.id?t.P:'#e0e0e0'}`,borderRadius:12,background:(form.themeId||'green')===t.id?t.light:'#fff',cursor:'pointer',display:'flex',alignItems:'center',gap:8}}>
-              <div style={{width:20,height:20,borderRadius:50,background:t.P,flexShrink:0}} />
-              <span style={{fontSize:12,fontWeight:700,color:(form.themeId||'green')===t.id?t.P:'#555'}}>{t.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 배너 설정 */}
-      <SH>🖼 배너 설정</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:20}}>
-        <div style={{fontSize:12,color:'#888',marginBottom:10}}>홈 화면 배너의 문구와 이미지를 설정합니다</div>
-        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>서비스 라벨 (배너 상단 작은 글씨)</div>
-        <input value={form.banner?.serviceLabel||''} onChange={e=>upBanner('serviceLabel',e.target.value)} placeholder="음료 주문 서비스" style={S.input} />
-        <TextStyleBar label="서비스 라벨 스타일" value={form.banner?.serviceLabelStyle||{}} onChange={v=>upBanner('serviceLabelStyle',v)} />
-        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>헤드라인 문구</div>
-        <input value={form.banner?.headline||''} onChange={e=>upBanner('headline',e.target.value)} placeholder="음료를 주문하세요 🍹" style={S.input} />
-        <TextStyleBar label="헤드라인 스타일" value={form.banner?.headlineStyle||{}} onChange={v=>upBanner('headlineStyle',v)} />
-        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>서브 문구</div>
-        <input value={form.banner?.subtext||''} onChange={e=>upBanner('subtext',e.target.value)} placeholder="매일 신선하게 준비됩니다" style={S.input} />
-        <TextStyleBar label="서브 문구 스타일" value={form.banner?.subtextStyle||{}} onChange={v=>upBanner('subtextStyle',v)} />
-        <BannerFxSettings banner={form.banner} themeColor={P} onChange={upBanner} />
-        <BannerDrinkPicker value={form.banner?.drinkIcon} themeColor={P} onChange={upBanner} />
-        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:6}}>배너 이미지</div>
-        {form.banner?.image&&(
-          <div style={{marginBottom:8,position:'relative'}}>
-            <img src={form.banner.image} alt="" style={{width:'100%',height:80,objectFit:'cover',borderRadius:10}} onError={e=>e.target.style.display='none'} />
-            <button onClick={()=>upBanner('image','')} style={{position:'absolute',top:4,right:4,background:'rgba(0,0,0,0.5)',border:'none',borderRadius:50,width:24,height:24,color:'#fff',fontSize:12,cursor:'pointer'}}>✕</button>
-          </div>
-        )}
-        <input ref={imgFileRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleBannerImg} />
         <div style={{display:'flex',gap:8}}>
-          <button onClick={()=>imgFileRef.current?.click()} style={{flex:1,...S.addRowBtn,marginBottom:0,padding:'8px'}}>📁 이미지 파일</button>
+          <div style={{flex:1,minWidth:0}}><div style={lab}>닫는 날 (비우면 바로)</div><input type="date" value={form.closedStart||''} onChange={e=>setForm(p=>({...p,closedStart:e.target.value}))} style={inp} /></div>
+          <div style={{flex:1,minWidth:0}}><div style={lab}>이날까지 닫음</div><input type="date" value={form.closedEnd||''} onChange={e=>setForm(p=>({...p,closedEnd:e.target.value}))} style={inp} /></div>
         </div>
-        <input value={form.banner?.image?.startsWith('data:')?'':(form.banner?.image||'')} onChange={e=>upBanner('image',e.target.value)} placeholder="또는 이미지 URL 입력" style={{...S.input,marginTop:8}} />
-        {/* 미리보기 */}
-        <div style={{marginTop:10,borderRadius:12,background:`linear-gradient(135deg,${P},${PGRAD})`,padding:'12px 16px',color:'#fff',overflow:'hidden',position:'relative',minHeight:60}}>
-          <BannerFx banner={form.banner} themeColor={P} />
-          {form.banner?.image&&<img src={form.banner.image} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:0.25}} onError={e=>e.target.style.display='none'} />}
-          <div style={{position:'relative',zIndex:1,display:'flex',alignItems:'center'}}>
-            <div style={{flex:1}}>
-              <div style={{fontSize:10,opacity:0.8,marginBottom:2}}>음료 주문 서비스</div>
-              <div style={{fontSize:14,fontWeight:800}}>{form.banner?.headline||'헤드라인'}</div>
-              <div style={{fontSize:11,opacity:0.8,marginTop:3}}>{form.banner?.subtext||'서브 문구'}</div>
-            </div>
-            <BannerDrink id={form.banner?.drinkIcon} size={48} />
-          </div>
-        </div>
+        <div style={lab}>다시 여는 날 안내 (선택)</div>
+        <input value={form.closedReopen||''} onChange={e=>setForm(p=>({...p,closedReopen:e.target.value}))} placeholder="예) 3월 4일" style={inp} />
+        <div style={lab}>안내 제목 (비우면 기본 문구)</div>
+        <input value={form.closedTitle||''} onChange={e=>setForm(p=>({...p,closedTitle:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).title} style={inp} />
+        <div style={lab}>안내 문구 (비우면 기본 문구)</div>
+        <textarea value={form.closedMessage||''} onChange={e=>setForm(p=>({...p,closedMessage:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).message} rows={2} style={{...inp,resize:'vertical',fontFamily:'inherit'}} />
+        <div style={lab}>손님 화면 미리보기</div>
+        <div style={{height:300,borderRadius:14,overflow:'hidden',border:'1px solid #e0e0e0',display:'flex'}}><ClosedScreen info={ci} schoolName={form.school?.name||'Cafe Daun'} onAdmin={()=>{}} /></div>
       </div>
-
-      {/* 요일별 배달 시간 */}
-      <SH>🕐 요일별 배달 시간</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:'4px 14px 10px',marginBottom:20}}>
-        {[1,2,3,4,5,6,0].map(day=>{
-          const cfg=form.deliveryHours[day]||{enabled:false,start:'10:30',end:'14:30'};
-          return (
-            <div key={day} style={{borderBottom:'1px solid #ececec',paddingBottom:4}}>
-              <div style={{display:'flex',alignItems:'center',gap:8,padding:'9px 0'}}>
-              <div onClick={()=>upDH(day,'enabled',!cfg.enabled)} style={{width:44,height:24,borderRadius:12,background:cfg.enabled?P:'#ddd',position:'relative',cursor:'pointer',transition:'background 0.2s',flexShrink:0}}>
-                <div style={{width:20,height:20,borderRadius:10,background:'#fff',position:'absolute',top:2,left:cfg.enabled?22:2,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-              </div>
-              <span style={{fontSize:13,fontWeight:700,width:30,color:cfg.enabled?'#111':'#bbb'}}>{WDAY[day]}요일</span>
-              {cfg.enabled?(
-                <>
-                  <select value={cfg.start} onChange={e=>upDH(day,'start',e.target.value)} style={{flex:1,padding:'6px 4px',border:`1.5px solid ${P}`,borderRadius:8,fontSize:12,background:'#fff',cursor:'pointer',color:'#111',fontWeight:600}}>
-                    {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
-                  </select>
-                  <span style={{fontSize:11,color:'#888'}}>~</span>
-                  <select value={cfg.end} onChange={e=>upDH(day,'end',e.target.value)} style={{flex:1,padding:'6px 4px',border:`1.5px solid ${P}`,borderRadius:8,fontSize:12,background:'#fff',cursor:'pointer',color:'#111',fontWeight:600}}>
-                    {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
-                  </select>
-                </>
-              ):<span style={{fontSize:12,color:'#bbb',flex:1}}>배달 없음</span>}
-              </div>
-            {/* 슬롯 개별 활성/비활성 */}
-            {cfg.enabled&&(()=>{
-              const allSlots=getAllSlotsForDay(cfg);
-              const blocked=cfg.blockedSlots||[];
-              if(!allSlots.length) return null;
-              const hours=[...new Set(allSlots.map(t=>t.split(':')[0]))];
-              return (
-                <div style={{paddingBottom:10,paddingLeft:4}}>
-                  <div style={{fontSize:11,color:'#888',marginBottom:6}}>시간대별 활성화 (클릭으로 비활성)</div>
-                  {hours.map(h=>(
-                    <div key={h} style={{display:'flex',alignItems:'center',gap:4,marginBottom:4}}>
-                      <span style={{fontSize:11,fontWeight:700,color:'#555',width:30}}>{h}시</span>
-                      <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>
-                        {allSlots.filter(t=>t.startsWith(h+':')).map(t=>{
-                          const isBlocked=blocked.includes(t);
-                          return (
-                            <button key={t} onClick={()=>toggleBlockSlot(day,t)}
-                              style={{padding:'3px 7px',border:`1.5px solid ${isBlocked?'#ffcdd2':P}`,borderRadius:12,background:isBlocked?'#ffebee':PLIGHT,color:isBlocked?'#e53935':P,fontSize:11,fontWeight:700,cursor:'pointer',textDecoration:isBlocked?'line-through':'none'}}>
-                              {t.split(':')[1]}분
-                            </button>
-                          );
-                        })}
-                      </div>
+    ); })()}
+        </SetCard>
+        <SetCard title="⏰ 주문 접수 시작 시간" badge={form.orderStartEnabled?[(form.orderStartTime||'')+'부터','on']:['제한 없음','off']} open={!!openCards['orderstart']} onToggle={()=>toggleCard('orderstart')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>접수 시작 시간 제한 사용</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>설정한 시간 이전에는 주문할 수 없습니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,orderStartEnabled:!p.orderStartEnabled}))} style={{width:48,height:26,borderRadius:13,border:'none',background:form.orderStartEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.orderStartEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.orderStartEnabled&&(
+        <div>
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>접수 시작 시간</div>
+          <select value={form.orderStartTime||'08:00'} onChange={e=>setForm(p=>({...p,orderStartTime:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',cursor:'pointer',color:'#111',fontWeight:700}}>
+            {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+          </select>
+          <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>매일 {form.orderStartTime||'08:00'} 부터 주문 접수 시작</div>
+        </div>
+      )}
+    </div>
+        </SetCard>
+        <SetCard title="🕐 요일별 배달 시간" badge={[WDAY.filter((_,i)=>form.deliveryHours?.[i]?.enabled).join('·')||'운영일 없음','info']} open={!!openCards['dh']} onToggle={()=>toggleCard('dh')}>
+    <div>
+      {[1,2,3,4,5,6,0].map(day=>{
+        const cfg=form.deliveryHours[day]||{enabled:false,start:'10:30',end:'14:30'};
+        return (
+          <div key={day} style={{borderBottom:'1px solid #ececec',paddingBottom:4}}>
+            <div style={{display:'flex',alignItems:'center',gap:8,padding:'9px 0'}}>
+            <div onClick={()=>upDH(day,'enabled',!cfg.enabled)} style={{width:44,height:24,borderRadius:12,background:cfg.enabled?P:'#ddd',position:'relative',cursor:'pointer',transition:'background 0.2s',flexShrink:0}}>
+              <div style={{width:20,height:20,borderRadius:10,background:'#fff',position:'absolute',top:2,left:cfg.enabled?22:2,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+            </div>
+            <span style={{fontSize:13,fontWeight:700,width:30,color:cfg.enabled?'#111':'#bbb'}}>{WDAY[day]}요일</span>
+            {cfg.enabled?(
+              <>
+                <select value={cfg.start} onChange={e=>upDH(day,'start',e.target.value)} style={{flex:1,padding:'6px 4px',border:`1.5px solid ${P}`,borderRadius:8,fontSize:12,background:'#fff',cursor:'pointer',color:'#111',fontWeight:600}}>
+                  {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+                </select>
+                <span style={{fontSize:11,color:'#888'}}>~</span>
+                <select value={cfg.end} onChange={e=>upDH(day,'end',e.target.value)} style={{flex:1,padding:'6px 4px',border:`1.5px solid ${P}`,borderRadius:8,fontSize:12,background:'#fff',cursor:'pointer',color:'#111',fontWeight:600}}>
+                  {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+                </select>
+              </>
+            ):<span style={{fontSize:12,color:'#bbb',flex:1}}>배달 없음</span>}
+            </div>
+          {/* 슬롯 개별 활성/비활성 */}
+          {cfg.enabled&&(()=>{
+            const allSlots=getAllSlotsForDay(cfg);
+            const blocked=cfg.blockedSlots||[];
+            if(!allSlots.length) return null;
+            const hours=[...new Set(allSlots.map(t=>t.split(':')[0]))];
+            return (
+              <div style={{paddingBottom:10,paddingLeft:4}}>
+                <div style={{fontSize:11,color:'#888',marginBottom:6}}>시간대별 활성화 (클릭으로 비활성)</div>
+                {hours.map(h=>(
+                  <div key={h} style={{display:'flex',alignItems:'center',gap:4,marginBottom:4}}>
+                    <span style={{fontSize:11,fontWeight:700,color:'#555',width:30}}>{h}시</span>
+                    <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>
+                      {allSlots.filter(t=>t.startsWith(h+':')).map(t=>{
+                        const isBlocked=blocked.includes(t);
+                        return (
+                          <button key={t} onClick={()=>toggleBlockSlot(day,t)}
+                            style={{padding:'3px 7px',border:`1.5px solid ${isBlocked?'#ffcdd2':P}`,borderRadius:12,background:isBlocked?'#ffebee':PLIGHT,color:isBlocked?'#e53935':P,fontSize:11,fontWeight:700,cursor:'pointer',textDecoration:isBlocked?'line-through':'none'}}>
+                            {t.split(':')[1]}분
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              );
-            })()}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 텔레그램 */}
-      <SH>✈️ 텔레그램 알림</SH>
-      <div style={{background:'#f0f4ff',borderRadius:14,padding:14,marginBottom:14}}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:form.telegram.enabled?12:0}}>
-          <span style={{fontWeight:600,fontSize:14}}>텔레그램 (단체방 지원)</span>
-          <Tog on={form.telegram.enabled} color={P} onChange={()=>upTg('enabled',!form.telegram.enabled)} />
-        </div>
-        {form.telegram.enabled&&<>
-          <div style={{fontSize:11,color:'#555',background:'#fff',borderRadius:10,padding:'10px 12px',marginBottom:10,lineHeight:1.65}}>1. @BotFather → /newbot → Token 발급<br/>2. 봇을 그룹에 초대 → getUpdates로 Chat ID 확인<br/><span style={{color:P,fontWeight:600}}>✅ 학급 단체방으로 알림 가능!</span></div>
-          <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Bot Token</div>
-          <input value={form.telegram.token} onChange={e=>upTg('token',e.target.value)} placeholder="1234567890:AAH..." style={S.input} />
-          <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Chat ID</div>
-          <input value={form.telegram.chatId} onChange={e=>upTg('chatId',e.target.value)} placeholder="-1001234567890" style={S.input} />
-          <button onClick={testTg} disabled={!form.telegram.token||!!testing} style={{...S.testBtn,opacity:!form.telegram.token||testing?0.5:1}}>{testing==='tg'?'⏳ 테스트 중...':'🔗 연결 테스트'}</button>
-          {testResult?.s==='tg'&&<TestBadge result={testResult} />}
-        </>}
-      </div>
-
-      {/* 카카오톡 */}
-      <SH>💬 카카오톡 알림</SH>
-      <div style={{background:'#fffde7',borderRadius:14,padding:14,marginBottom:24}}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:form.kakao.enabled?12:0}}>
-          <span style={{fontWeight:600,fontSize:14}}>카카오톡 (나에게 보내기)</span>
-          <Tog on={form.kakao.enabled} color='#FAE100' onChange={()=>upKk('enabled',!form.kakao.enabled)} />
-        </div>
-        {form.kakao.enabled&&<>
-          <div style={{fontSize:11,color:'#555',background:'#fff',borderRadius:10,padding:'10px 12px',marginBottom:10,lineHeight:1.65}}>developers.kakao.com → 앱 생성 → Access Token 발급<br/><span style={{color:'#e65100'}}>⚠️ 단체방 불가, 나에게 보내기만 지원</span></div>
-          <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Access Token</div>
-          <input value={form.kakao.accessToken} onChange={e=>upKk('accessToken',e.target.value)} placeholder="카카오 Access Token" style={S.input} />
-          <button onClick={testKk} disabled={!form.kakao.accessToken||!!testing} style={{...S.testBtn,background:'#FAE100',color:'#3C1E1E',opacity:!form.kakao.accessToken||testing?0.5:1}}>{testing==='kk'?'⏳ 테스트 중...':'🔗 연결 테스트'}</button>
-          {testResult?.s==='kk'&&<TestBadge result={testResult} />}
-        </>}
-      </div>
-
-      {/* 첫 화면 퀴즈 · 동의 */}
-      <SH>📋 첫 화면 퀴즈 · 동의</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.quizEnabled?12:0}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>퀴즈·동의 화면 사용</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 앱 첫 화면에 퀴즈와 동의가 먼저 나옵니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,quizEnabled:!p.quizEnabled}))} style={{width:48,height:26,borderRadius:13,border:'none',background:form.quizEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.quizEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
-        </div>
-        {form.quizEnabled&&(
-          <div>
-            <div style={{fontSize:12,color:'#555',marginBottom:4}}>화면 제목</div>
-            <input value={form.quizTitle||''} onChange={e=>setForm(p=>({...p,quizTitle:e.target.value}))} style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:12}} />
-            {(form.quizQuestions||[]).map((qq,qi)=>(
-              <div key={qi} style={{background:'#fff',borderRadius:12,padding:10,marginBottom:10,border:'1px solid #eee'}}>
-                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
-                  <div style={{fontSize:12,fontWeight:700,color:P}}>문제 {qi+1}</div>
-                  <button onClick={()=>setForm(p=>({...p,quizQuestions:p.quizQuestions.filter((_,k)=>k!==qi)}))} style={{border:'none',background:'none',color:'#e53935',fontSize:12,cursor:'pointer'}}>삭제</button>
-                </div>
-                <input value={qq.q} placeholder="문제를 입력하세요" onChange={e=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,q:e.target.value}:x)}))} style={{width:'100%',boxSizing:'border-box',padding:'9px',border:'1.5px solid #ddd',borderRadius:8,fontSize:16,marginBottom:8}} />
-                {(qq.options||[]).map((o,oi)=>(
-                  <div key={oi} style={{display:'flex',alignItems:'center',gap:6,marginBottom:6}}>
-                    <button onClick={()=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,answer:oi}:x)}))} title="정답으로 지정" style={{width:26,height:26,borderRadius:50,border:`2px solid ${qq.answer===oi?P:'#ccc'}`,background:qq.answer===oi?P:'#fff',color:'#fff',fontSize:13,cursor:'pointer',flexShrink:0}}>{qq.answer===oi?'✓':''}</button>
-                    <input value={o} placeholder={`보기 ${oi+1}`} onChange={e=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,options:x.options.map((y,j)=>j===oi?e.target.value:y)}:x)}))} style={{flex:1,minWidth:0,padding:'8px',border:'1.5px solid #ddd',borderRadius:8,fontSize:16}} />
                   </div>
                 ))}
-                <div style={{fontSize:11,color:'#888'}}>동그라미(✓)를 누르면 정답으로 지정됩니다 · 비워 둔 보기는 표시되지 않아요</div>
               </div>
-            ))}
-            <button onClick={()=>setForm(p=>({...p,quizQuestions:[...(p.quizQuestions||[]),{q:'',options:['','','',''],answer:0}]}))} style={{width:'100%',height:40,borderRadius:10,border:`1.5px dashed ${P}`,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer',marginBottom:12}}>＋ 문제 추가</button>
-            <div style={{fontSize:12,color:'#555',marginBottom:4}}>동의 문구 (비우면 동의 칸이 사라집니다)</div>
-            <textarea value={form.consentText||''} onChange={e=>setForm(p=>({...p,consentText:e.target.value}))} rows={3} style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,resize:'vertical',fontFamily:'inherit'}} />
-            <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
+            );
+          })()}
           </div>
-        )}
-      </div>
-
-      {/* 행사용 일괄 사이즈 */}
-      <SH>🥤 행사용 일괄 사이즈</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.sizeOnlyEnabled?12:0}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>모든 음료를 한 사이즈로만 받기</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>음료별 사이즈는 지우지 않고, 적용하는 날에만 고른 사이즈 하나로 보여 줍니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,sizeOnlyEnabled:!p.sizeOnlyEnabled,sizeOnlyDate:!p.sizeOnlyEnabled&&!p.sizeOnlyDate?localDateStr():p.sizeOnlyDate}))} aria-label="행사용 일괄 사이즈 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.sizeOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.sizeOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
+        );
+      })}
+    </div>
+        </SetCard>
+        <SetCard title="⏱️ 10분당 최대 잔 수" badge={[(form.slotLimit??3)+'잔','info']} open={!!openCards['slot']} onToggle={()=>toggleCard('slot')}>
+    <div>
+      <div style={{fontSize:13,color:'#555',marginBottom:12}}>같은 배달 시간(10분 슬롯)에 받을 수 있는 최대 잔 수 (2잔 주문은 2자리)</div>
+      <div style={{display:'flex',alignItems:'center',gap:12}}>
+        <button onClick={()=>setForm(p=>({...p,slotLimit:Math.max(1,(p.slotLimit??3)-1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>－</button>
+        <div style={{flex:1,textAlign:'center'}}>
+          <div style={{fontSize:36,fontWeight:800,color:P}}>{form.slotLimit??3}</div>
+          <div style={{fontSize:12,color:'#888'}}>잔 / 10분</div>
         </div>
-        {form.sizeOnlyEnabled&&(()=>{ const today=localDateStr(), dt=form.sizeOnlyDate||'', lb=form.sizeOnlyLabel||'M';
-          const labels=[...new Set((drinks||[]).flatMap(d=>(d.sizes||[]).map(z=>z.label)).filter(Boolean))];
-          const missing=(drinks||[]).filter(d=>!(d.sizes||[]).some(z=>z.label===lb));
-          const [, dm, dd] = dt.split('-').map(Number);
-          const msg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 적용됩니다.'}
-            : dt===today ? {c:P,t:`✅ 오늘 적용 중 (모든 음료 ${lb} 사이즈)`}
-            : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (평소 사이즈)`}
-            : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 평소 사이즈)`};
-          return (<div>
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용할 사이즈</div>
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
-              {(labels.length?labels:['M']).map(l=>{ const on=lb===l; const n=(drinks||[]).filter(d=>(d.sizes||[]).some(z=>z.label===l)).length;
-                return <button key={l} onClick={()=>setForm(p=>({...p,sizeOnlyLabel:l}))} style={{border:`1.5px solid ${on?P:'#ddd'}`,background:on?P:'#fff',color:on?'#fff':'#555',borderRadius:16,padding:'6px 14px',fontSize:13,fontWeight:700,cursor:'pointer'}}>{l} <span style={{fontSize:11,fontWeight:400,opacity:0.85}}>({n}개 메뉴)</span></button>; })}
-            </div>
-            {missing.length>0
-              ? <div style={{fontSize:11,color:'#e65100',marginBottom:10,lineHeight:1.5}}>⚠️ {lb} 사이즈가 없는 메뉴 {missing.length}개는 평소 사이즈 그대로 보여요: {missing.map(d=>d.name).join(', ')}</div>
-              : <div style={{fontSize:11,color:P,marginBottom:10}}>모든 메뉴에 {lb} 사이즈가 있어요</div>}
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
-            <div style={{display:'flex',gap:8,marginBottom:6}}>
-              <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,sizeOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
-              <button onClick={()=>setForm(p=>({...p,sizeOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
-            </div>
-            <div style={{fontSize:12,color:msg.c,fontWeight:700}}>{msg.t}</div>
-            <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
-          </div>);
-        })()}
+        <button onClick={()=>setForm(p=>({...p,slotLimit:Math.min(20,(p.slotLimit??3)+1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>＋</button>
       </div>
-
-      {/* 테이크아웃 전용 */}
-      <SH>🛍️ 테이크아웃 전용</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.takeoutOnlyEnabled?12:0}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>테이크아웃만 받기</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 주문 창에서 배달을 고를 수 없고, 테이크아웃(1층 통합교육지원반)으로만 주문을 받습니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,takeoutOnlyEnabled:!p.takeoutOnlyEnabled,takeoutOnlyDate:!p.takeoutOnlyEnabled&&!p.takeoutOnlyDate?localDateStr():p.takeoutOnlyDate}))} aria-label="테이크아웃 전용 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.takeoutOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.takeoutOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
-        </div>
-        {form.takeoutOnlyEnabled&&(()=>{ const today=localDateStr(), dt=form.takeoutOnlyDate||'';
-          const [, dm, dd] = dt.split('-').map(Number);
-          const msg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 테이크아웃만 받습니다.'}
-            : dt===today ? {c:P,t:'✅ 오늘 적용 중 (배달 주문 안 받음)'}
-            : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (배달 정상)`}
-            : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 배달 정상)`};
-          return (<div>
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
-            <div style={{display:'flex',gap:8,marginBottom:6}}>
-              <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,takeoutOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
-              <button onClick={()=>setForm(p=>({...p,takeoutOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
-            </div>
-            <div style={{fontSize:12,color:msg.c,fontWeight:700}}>{msg.t}</div>
-            <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
-          </div>);
-        })()}
+      <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
+        {[1,2,3,5,10,20].map(n=>(
+          <button key={n} onClick={()=>setForm(p=>({...p,slotLimit:n}))} style={{flex:1,minWidth:40,padding:'6px 0',border:`1.5px solid ${(form.slotLimit??3)===n?P:'#ddd'}`,borderRadius:20,background:(form.slotLimit??3)===n?P:'#fff',color:(form.slotLimit??3)===n?'#fff':'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{n}건</button>
+        ))}
       </div>
-
-      {/* 쿠폰 전용 주문 이벤트 */}
-      <SH>🎟️ 쿠폰 전용 주문 이벤트</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.couponOnlyEnabled?12:0}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>쿠폰으로만 주문 받기</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 일반 주문은 막히고, 쿠폰을 적용한 주문만 아래 시간대에 받습니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,couponOnlyEnabled:!p.couponOnlyEnabled,couponOnlyDate:!p.couponOnlyEnabled&&!p.couponOnlyDate?localDateStr():p.couponOnlyDate}))} aria-label="쿠폰 전용 이벤트 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.couponOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.couponOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
+      <div style={{fontSize:11,color:'#888',marginTop:8}}>예: 4잔 설정 시 10:30에 1잔+1잔+2잔이 주문되면 해당 시간 마감</div>
+    </div>
+        </SetCard>
+        <SetCard title="🧋 하루 주문 수량 한도" badge={[(form.dailyLimit??15)+'잔','info']} open={!!openCards['daily']} onToggle={()=>toggleCard('daily')}>
+    <div>
+      <div style={{fontSize:13,color:'#555',marginBottom:12}}>하루 전체 주문 가능한 최대 음료 잔 수를 설정합니다</div>
+      <div style={{display:'flex',alignItems:'center',gap:12}}>
+        <button onClick={()=>setForm(p=>({...p,dailyLimit:Math.max(1,(p.dailyLimit??15)-1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',fontSize:20,cursor:'pointer',color:P,fontWeight:700}}>－</button>
+        <div style={{flex:1,textAlign:'center'}}>
+          <div style={{fontSize:36,fontWeight:800,color:P}}>{form.dailyLimit??15}</div>
+          <div style={{fontSize:12,color:'#888'}}>잔 / 하루</div>
         </div>
-        {form.couponOnlyEnabled&&(()=>{ const os=form.orderStartEnabled?(form.orderStartTime||'08:00'):null, st=form.couponOnlyStart||'10:30', en=form.couponOnlyEnd||'14:30', bad=parseTimeMin(st)>parseTimeMin(en), badOrder=!!os&&parseTimeMin(os)>parseTimeMin(en);
-          const today=localDateStr(), dt=form.couponOnlyDate||'';
-          const [, dm, dd] = dt.split('-').map(Number);
-          const dayMsg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 적용됩니다.'}
-            : dt===today ? {c:P,t:'✅ 오늘 적용 중'}
-            : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (일반 주문 정상)`}
-            : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 일반 주문 정상)`};
-          return (<div>
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>이벤트 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
-            <div style={{display:'flex',gap:8,marginBottom:6}}>
-              <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,couponOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
-              <button onClick={()=>setForm(p=>({...p,couponOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
+        <button onClick={()=>setForm(p=>({...p,dailyLimit:Math.min(150,(p.dailyLimit??15)+1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',fontSize:20,cursor:'pointer',color:P,fontWeight:700}}>＋</button>
+      </div>
+      <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
+        {[10,20,30,50,100,150].map(n=>(
+          <button key={n} onClick={()=>setForm(p=>({...p,dailyLimit:n}))} style={{flex:1,minWidth:40,padding:'6px 0',border:`1.5px solid ${(form.dailyLimit??15)===n?P:'#ddd'}`,borderRadius:20,background:(form.dailyLimit??15)===n?P:'#fff',color:(form.dailyLimit??15)===n?'#fff':'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{n}잔</button>
+        ))}
+      </div>
+    </div>
+        </SetCard>
+        <SetCard title="💳 1인 월 주문 한도" badge={monthlyLimitOf(form)?[fmt(monthlyLimitOf(form)),'info']:['해제 중','orange']} open={!!openCards['monthly']} onToggle={()=>toggleCard('monthly')}>
+    <div>
+      <div style={{fontSize:13,color:'#555',marginBottom:10}}>한 사람이 한 달에 주문할 수 있는 금액입니다. 이벤트나 연속 운영 때는 풀어 둘 수 있어요.</div>
+      <div style={{display:'flex',gap:6,marginBottom:10}}>
+        {[{id:'on',label:'적용'},{id:'off',label:'해제'},{id:'period',label:'기간만 해제'}].map(o=>{ const on=(form.monthlyLimitMode||'on')===o.id; return (
+          <button key={o.id} onClick={()=>setForm(p=>({...p,monthlyLimitMode:o.id}))} style={{flex:1,padding:'9px 4px',border:`2px solid ${on?P:'#e0e0e0'}`,borderRadius:10,background:on?PLIGHT:'#fff',color:on?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{o.label}</button>
+        ); })}
+      </div>
+      <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:6}}>한도 금액</div>
+      <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
+        {[10000,15000,20000,30000].map(n=>{ const on=(Number(form.monthlyLimitAmount)||10000)===n; return <button key={n} onClick={()=>setForm(p=>({...p,monthlyLimitAmount:n}))} style={{flex:1,minWidth:64,padding:'7px 0',border:`1.5px solid ${on?P:'#ddd'}`,borderRadius:20,background:on?P:'#fff',color:on?'#fff':'#555',fontSize:12,fontWeight:700,cursor:'pointer'}}>{fmt(n)}</button>; })}
+      </div>
+      <input type="number" min="1000" step="1000" value={form.monthlyLimitAmount??10000} onChange={e=>setForm(p=>({...p,monthlyLimitAmount:Number(e.target.value)||0}))} style={{...S.input,marginBottom:0}} aria-label="월 한도 금액" />
+      {form.monthlyLimitMode==='period' && (
+        <div style={{display:'flex',gap:8,marginTop:10}}>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 시작일</div><input type="date" value={form.monthlyLimitOffStart||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffStart:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 종료일 (이날까지)</div><input type="date" value={form.monthlyLimitOffEnd||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffEnd:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
+        </div>
+      )}
+      {(()=>{ const lim=monthlyLimitOf(form); const mode=form.monthlyLimitMode||'on';
+        const txt = lim ? (mode==='period' ? `● 지금은 적용 중 (${fmt(lim)}) · ${form.monthlyLimitOffStart||'…'} ~ ${form.monthlyLimitOffEnd||'…'} 동안 해제` : `● 지금 적용 중: 1인 한 달 ${fmt(lim)}`) : (mode==='period' ? `● 지금 해제 중 · ${form.monthlyLimitOffEnd?form.monthlyLimitOffEnd+'까지, 다음 날 자동으로 다시 적용':'종료일 없음'}` : '● 지금 해제 중 · 다시 켤 때까지 한도 없이 주문');
+        return <div style={{fontSize:12,fontWeight:700,color:lim?'#2e7d32':'#e65100',marginTop:10}}>{txt}</div>; })()}
+    </div>
+        </SetCard>
+      </>}
+      {group==='event' && <>
+        <SetCard title="🎄 크리스마스 에디션" badge={xmasActive(form)?['적용 중','on']:form.xmasEnabled?['예약됨','orange']:['꺼짐','off']} open={!!openCards['xmas']} onToggle={()=>toggleCard('xmas')}>
+    <div>
+      <XmasSettings form={form} setForm={setForm} themeColor={P} Toggle={Tog} inputStyle={{...S.input,marginBottom:0}} />
+    </div>
+        </SetCard>
+        <SetCard title="🎟️ 쿠폰 전용 주문 이벤트" badge={form.couponOnlyEnabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['coupon']} onToggle={()=>toggleCard('coupon')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.couponOnlyEnabled?12:0}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>쿠폰으로만 주문 받기</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 일반 주문은 막히고, 쿠폰을 적용한 주문만 아래 시간대에 받습니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,couponOnlyEnabled:!p.couponOnlyEnabled,couponOnlyDate:!p.couponOnlyEnabled&&!p.couponOnlyDate?localDateStr():p.couponOnlyDate}))} aria-label="쿠폰 전용 이벤트 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.couponOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.couponOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.couponOnlyEnabled&&(()=>{ const os=form.orderStartEnabled?(form.orderStartTime||'08:00'):null, st=form.couponOnlyStart||'10:30', en=form.couponOnlyEnd||'14:30', bad=parseTimeMin(st)>parseTimeMin(en), badOrder=!!os&&parseTimeMin(os)>parseTimeMin(en);
+        const today=localDateStr(), dt=form.couponOnlyDate||'';
+        const [, dm, dd] = dt.split('-').map(Number);
+        const dayMsg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 적용됩니다.'}
+          : dt===today ? {c:P,t:'✅ 오늘 적용 중'}
+          : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (일반 주문 정상)`}
+          : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 일반 주문 정상)`};
+        return (<div>
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>이벤트 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
+          <div style={{display:'flex',gap:8,marginBottom:6}}>
+            <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,couponOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
+            <button onClick={()=>setForm(p=>({...p,couponOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
+          </div>
+          <div style={{fontSize:12,color:dayMsg.c,fontWeight:700,marginBottom:12}}>{dayMsg.t}</div>
+          <div style={{fontSize:12,color:'#555',marginBottom:12,background:'#fff',border:'1px solid #e0e0e0',borderRadius:10,padding:'8px 10px'}}>⏰ 주문 접수 시작: <b>{os?`${os}부터`:'제한 없음'}</b><br/><span style={{fontSize:11,color:'#888'}}>위쪽 '⏰ 주문 접수 시작 시간' 설정을 그대로 따릅니다 (쿠폰 주문도 동일)</span></div>
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>배달 가능 시간</div>
+          <div style={{display:'flex',gap:8,alignItems:'center'}}>
+            <div style={{flex:1}}>
+              <div style={{fontSize:11,color:'#888',marginBottom:4}}>시작</div>
+              <select value={st} onChange={e=>setForm(p=>({...p,couponOnlyStart:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',color:'#111',fontWeight:700}}>
+                {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+              </select>
             </div>
-            <div style={{fontSize:12,color:dayMsg.c,fontWeight:700,marginBottom:12}}>{dayMsg.t}</div>
-            <div style={{fontSize:12,color:'#555',marginBottom:12,background:'#fff',border:'1px solid #e0e0e0',borderRadius:10,padding:'8px 10px'}}>⏰ 주문 접수 시작: <b>{os?`${os}부터`:'제한 없음'}</b><br/><span style={{fontSize:11,color:'#888'}}>위쪽 '⏰ 주문 접수 시작 시간' 설정을 그대로 따릅니다 (쿠폰 주문도 동일)</span></div>
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>배달 가능 시간</div>
-            <div style={{display:'flex',gap:8,alignItems:'center'}}>
-              <div style={{flex:1}}>
-                <div style={{fontSize:11,color:'#888',marginBottom:4}}>시작</div>
-                <select value={st} onChange={e=>setForm(p=>({...p,couponOnlyStart:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',color:'#111',fontWeight:700}}>
-                  {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
-                </select>
+            <div style={{paddingTop:20,color:'#888'}}>~</div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:11,color:'#888',marginBottom:4}}>끝</div>
+              <select value={en} onChange={e=>setForm(p=>({...p,couponOnlyEnd:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',color:'#111',fontWeight:700}}>
+                {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+          {bad
+            ? <div style={{fontSize:12,color:'#e53935',marginTop:8,textAlign:'center'}}>⚠️ 배달 끝 시간이 시작 시간보다 빨라요. 이대로면 주문을 받을 수 없어요.</div>
+            : badOrder
+            ? <div style={{fontSize:12,color:'#e53935',marginTop:8,textAlign:'center'}}>⚠️ 주문 접수 시작이 배달 끝 시간보다 늦어요. 이대로면 주문을 받을 수 없어요.</div>
+            : <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center',lineHeight:1.5}}>{os?`${os}부터 `:''}쿠폰 주문을 받고, 배달 시간은 {st} ~ {en} 안에서 고릅니다<br/>(배달 끝 시간 {en}이 지나면 주문 마감)</div>}
+          <div style={{fontSize:11,color:'#888',marginTop:6,lineHeight:1.5}}>· 이벤트 중에는 요일별 배달 시간 대신 여기 배달 가능 시간을 씁니다.<br/>· 이벤트 중에는 쿠폰 주문도 '10분당 최대 잔 수'(현재 {form.slotLimit??3}잔)를 넘을 수 없습니다.<br/>· 쿠폰은 위 '보너스 쿠폰'이나 미션 쿠폰을 그대로 쓰면 됩니다.</div>
+        </div>);
+      })()}
+    </div>
+        </SetCard>
+        <SetCard title="🛍️ 테이크아웃 전용" badge={form.takeoutOnlyEnabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['takeout']} onToggle={()=>toggleCard('takeout')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.takeoutOnlyEnabled?12:0}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>테이크아웃만 받기</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 주문 창에서 배달을 고를 수 없고, 테이크아웃(1층 통합교육지원반)으로만 주문을 받습니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,takeoutOnlyEnabled:!p.takeoutOnlyEnabled,takeoutOnlyDate:!p.takeoutOnlyEnabled&&!p.takeoutOnlyDate?localDateStr():p.takeoutOnlyDate}))} aria-label="테이크아웃 전용 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.takeoutOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.takeoutOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.takeoutOnlyEnabled&&(()=>{ const today=localDateStr(), dt=form.takeoutOnlyDate||'';
+        const [, dm, dd] = dt.split('-').map(Number);
+        const msg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 테이크아웃만 받습니다.'}
+          : dt===today ? {c:P,t:'✅ 오늘 적용 중 (배달 주문 안 받음)'}
+          : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (배달 정상)`}
+          : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 배달 정상)`};
+        return (<div>
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
+          <div style={{display:'flex',gap:8,marginBottom:6}}>
+            <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,takeoutOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
+            <button onClick={()=>setForm(p=>({...p,takeoutOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
+          </div>
+          <div style={{fontSize:12,color:msg.c,fontWeight:700}}>{msg.t}</div>
+        </div>);
+      })()}
+    </div>
+        </SetCard>
+        <SetCard title="🥤 행사용 일괄 사이즈" badge={form.sizeOnlyEnabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['size']} onToggle={()=>toggleCard('size')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.sizeOnlyEnabled?12:0}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>모든 음료를 한 사이즈로만 받기</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>음료별 사이즈는 지우지 않고, 적용하는 날에만 고른 사이즈 하나로 보여 줍니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,sizeOnlyEnabled:!p.sizeOnlyEnabled,sizeOnlyDate:!p.sizeOnlyEnabled&&!p.sizeOnlyDate?localDateStr():p.sizeOnlyDate}))} aria-label="행사용 일괄 사이즈 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.sizeOnlyEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.sizeOnlyEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.sizeOnlyEnabled&&(()=>{ const today=localDateStr(), dt=form.sizeOnlyDate||'', lb=form.sizeOnlyLabel||'M';
+        const labels=[...new Set((drinks||[]).flatMap(d=>(d.sizes||[]).map(z=>z.label)).filter(Boolean))];
+        const missing=(drinks||[]).filter(d=>!(d.sizes||[]).some(z=>z.label===lb));
+        const [, dm, dd] = dt.split('-').map(Number);
+        const msg = !dt ? {c:'#e65100',t:'⚠️ 날짜가 비어 있어요. 이대로면 끌 때까지 매일 적용됩니다.'}
+          : dt===today ? {c:P,t:`✅ 오늘 적용 중 (모든 음료 ${lb} 사이즈)`}
+          : dt<today ? {c:'#e65100',t:`⏹ ${dm}월 ${dd}일이 지나 자동으로 꺼져 있어요 (평소 사이즈)`}
+          : {c:'#555',t:`📅 ${dm}월 ${dd}일에 적용될 예정 (그 전까지는 평소 사이즈)`};
+        return (<div>
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용할 사이즈</div>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
+            {(labels.length?labels:['M']).map(l=>{ const on=lb===l; const n=(drinks||[]).filter(d=>(d.sizes||[]).some(z=>z.label===l)).length;
+              return <button key={l} onClick={()=>setForm(p=>({...p,sizeOnlyLabel:l}))} style={{border:`1.5px solid ${on?P:'#ddd'}`,background:on?P:'#fff',color:on?'#fff':'#555',borderRadius:16,padding:'6px 14px',fontSize:13,fontWeight:700,cursor:'pointer'}}>{l} <span style={{fontSize:11,fontWeight:400,opacity:0.85}}>({n}개 메뉴)</span></button>; })}
+          </div>
+          {missing.length>0
+            ? <div style={{fontSize:11,color:'#e65100',marginBottom:10,lineHeight:1.5}}>⚠️ {lb} 사이즈가 없는 메뉴 {missing.length}개는 평소 사이즈 그대로 보여요: {missing.map(d=>d.name).join(', ')}</div>
+            : <div style={{fontSize:11,color:P,marginBottom:10}}>모든 메뉴에 {lb} 사이즈가 있어요</div>}
+          <div style={{fontSize:12,color:'#555',marginBottom:6}}>적용 날짜 (이 날에만 적용, 지나면 자동으로 꺼짐)</div>
+          <div style={{display:'flex',gap:8,marginBottom:6}}>
+            <input type="date" value={dt} min={today} onChange={e=>setForm(p=>({...p,sizeOnlyDate:e.target.value}))} style={{flex:1,boxSizing:'border-box',padding:'9px 10px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:16,background:'#fff',color:'#111'}} />
+            <button onClick={()=>setForm(p=>({...p,sizeOnlyDate:today}))} style={{padding:'0 14px',border:`1px solid ${P}`,borderRadius:10,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>오늘</button>
+          </div>
+          <div style={{fontSize:12,color:msg.c,fontWeight:700}}>{msg.t}</div>
+        </div>);
+      })()}
+    </div>
+        </SetCard>
+        <SetCard title="🧑‍🦯 장애이해 미션 이벤트" badge={form.missionEnabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['mission']} onToggle={()=>toggleCard('mission')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.missionEnabled?12:0}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>미션 완료 후 주문하기</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 '주문하기'를 누를 때 시각장애 이해 미션(약 5분)이 먼저 나옵니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,missionEnabled:!p.missionEnabled}))} aria-label="미션 이벤트 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.missionEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.missionEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.missionEnabled&&(
+        <div>
+          <div style={{fontSize:12,color:'#555',marginBottom:4}}>미션 ID (바꾸면 모든 학생이 미션을 다시 해야 합니다)</div>
+          <input value={form.missionId||''} onChange={e=>setForm(p=>({...p,missionId:e.target.value.trim()}))} placeholder="예: vision-2026-11" style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:10}} />
+          <div style={{fontSize:12,color:'#555',marginBottom:4}}>미션 게임 주소 (다른 사이트에 올린 게임은 https:// 주소 전체를 넣으세요)</div>
+          <input value={form.missionUrl||''} onChange={e=>setForm(p=>({...p,missionUrl:e.target.value.trim(),missionUrlManual:true}))} placeholder="예: https://gg-vi.vercel.app" style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:6}} />
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
+            <button onClick={()=>setForm(p=>({...p,missionUrl:INIT_SETTINGS.missionUrl,missionUrlManual:false}))} style={{border:`1px solid ${form.missionUrl===INIT_SETTINGS.missionUrl?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:form.missionUrl===INIT_SETTINGS.missionUrl?P:'#555',fontWeight:700,cursor:'pointer'}}>🎮 도트판 게임 (기본)</button>
+            <button onClick={()=>setForm(p=>({...p,missionUrl:LEGACY_MISSION_URL,missionUrlManual:true}))} style={{border:`1px solid ${form.missionUrl===LEGACY_MISSION_URL?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:form.missionUrl===LEGACY_MISSION_URL?P:'#555',cursor:'pointer'}}>예전 게임 (쿠폰 없음)</button>
+          </div>
+          <a href={missionSrc(form.missionUrl||INIT_SETTINGS.missionUrl,'preview')} target="_blank" rel="noreferrer" style={{display:'block',textAlign:'center',fontSize:13,color:P,fontWeight:700,marginBottom:6}}>🎮 미션 게임 미리 해보기</a>
+          <MissionDeviceStatus missionId={form.missionId} />
+          <MissionCouponAdmin missionId={form.missionId} />
+          <div style={{fontSize:12,color:'#555',margin:'12px 0 6px'}}>미션 쿠폰 혜택 (이미 나간 쿠폰에도 바로 적용돼요)</div>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
+            {[['all','🕒 운영시간·휴무일·한도 모두 풀기'],['limit','한도만 풀기']].map(([v,l])=>{ const on=(form.missionCouponType||'all')===v; return <button key={v} onClick={()=>setForm(p=>({...p,missionCouponType:v}))} style={{border:`1px solid ${on?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:on?P:'#555',fontWeight:on?700:400,cursor:'pointer'}}>{l}</button>; })}
+          </div>
+        </div>
+      )}
+    </div>
+        </SetCard>
+        <SetCard title="🎁 보너스 · 운영시간 초월 쿠폰" badge={null} open={!!openCards['bonus']} onToggle={()=>toggleCard('bonus')}>
+    <CouponManager />
+        </SetCard>
+        <SetCard title="📋 첫 화면 퀴즈 · 동의" badge={form.quizEnabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['quiz']} onToggle={()=>toggleCard('quiz')}>
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.quizEnabled?12:0}}>
+        <div>
+          <div style={{fontSize:13,fontWeight:700}}>퀴즈·동의 화면 사용</div>
+          <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 앱 첫 화면에 퀴즈와 동의가 먼저 나옵니다</div>
+        </div>
+        <button onClick={()=>setForm(p=>({...p,quizEnabled:!p.quizEnabled}))} style={{width:48,height:26,borderRadius:13,border:'none',background:form.quizEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
+          <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.quizEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
+        </button>
+      </div>
+      {form.quizEnabled&&(
+        <div>
+          <div style={{fontSize:12,color:'#555',marginBottom:4}}>화면 제목</div>
+          <input value={form.quizTitle||''} onChange={e=>setForm(p=>({...p,quizTitle:e.target.value}))} style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:12}} />
+          {(form.quizQuestions||[]).map((qq,qi)=>(
+            <div key={qi} style={{background:'#fff',borderRadius:12,padding:10,marginBottom:10,border:'1px solid #eee'}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
+                <div style={{fontSize:12,fontWeight:700,color:P}}>문제 {qi+1}</div>
+                <button onClick={()=>setForm(p=>({...p,quizQuestions:p.quizQuestions.filter((_,k)=>k!==qi)}))} style={{border:'none',background:'none',color:'#e53935',fontSize:12,cursor:'pointer'}}>삭제</button>
               </div>
-              <div style={{paddingTop:20,color:'#888'}}>~</div>
-              <div style={{flex:1}}>
-                <div style={{fontSize:11,color:'#888',marginBottom:4}}>끝</div>
-                <select value={en} onChange={e=>setForm(p=>({...p,couponOnlyEnd:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',color:'#111',fontWeight:700}}>
-                  {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
+              <input value={qq.q} placeholder="문제를 입력하세요" onChange={e=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,q:e.target.value}:x)}))} style={{width:'100%',boxSizing:'border-box',padding:'9px',border:'1.5px solid #ddd',borderRadius:8,fontSize:16,marginBottom:8}} />
+              {(qq.options||[]).map((o,oi)=>(
+                <div key={oi} style={{display:'flex',alignItems:'center',gap:6,marginBottom:6}}>
+                  <button onClick={()=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,answer:oi}:x)}))} title="정답으로 지정" style={{width:26,height:26,borderRadius:50,border:`2px solid ${qq.answer===oi?P:'#ccc'}`,background:qq.answer===oi?P:'#fff',color:'#fff',fontSize:13,cursor:'pointer',flexShrink:0}}>{qq.answer===oi?'✓':''}</button>
+                  <input value={o} placeholder={`보기 ${oi+1}`} onChange={e=>setForm(p=>({...p,quizQuestions:p.quizQuestions.map((x,k)=>k===qi?{...x,options:x.options.map((y,j)=>j===oi?e.target.value:y)}:x)}))} style={{flex:1,minWidth:0,padding:'8px',border:'1.5px solid #ddd',borderRadius:8,fontSize:16}} />
+                </div>
+              ))}
+              <div style={{fontSize:11,color:'#888'}}>동그라미(✓)를 누르면 정답으로 지정됩니다 · 비워 둔 보기는 표시되지 않아요</div>
             </div>
-            {bad
-              ? <div style={{fontSize:12,color:'#e53935',marginTop:8,textAlign:'center'}}>⚠️ 배달 끝 시간이 시작 시간보다 빨라요. 이대로면 주문을 받을 수 없어요.</div>
-              : badOrder
-              ? <div style={{fontSize:12,color:'#e53935',marginTop:8,textAlign:'center'}}>⚠️ 주문 접수 시작이 배달 끝 시간보다 늦어요. 이대로면 주문을 받을 수 없어요.</div>
-              : <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center',lineHeight:1.5}}>{os?`${os}부터 `:''}쿠폰 주문을 받고, 배달 시간은 {st} ~ {en} 안에서 고릅니다<br/>(배달 끝 시간 {en}이 지나면 주문 마감)</div>}
-            <div style={{fontSize:11,color:'#888',marginTop:6,lineHeight:1.5}}>· 이벤트 중에는 요일별 배달 시간 대신 여기 배달 가능 시간을 씁니다.<br/>· 이벤트 중에는 쿠폰 주문도 '10분당 최대 잔 수'(현재 {form.slotLimit??3}잔)를 넘을 수 없습니다.<br/>· 쿠폰은 위 '보너스 쿠폰'이나 미션 쿠폰을 그대로 쓰면 됩니다.</div>
-            <div style={{fontSize:11,color:P,marginTop:6,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
-          </div>);
-        })()}
-      </div>
-
-      {/* 장애이해 미션 이벤트 */}
-      <SH>🧑‍🦯 장애이해 미션 이벤트</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:form.missionEnabled?12:0}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>미션 완료 후 주문하기</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>켜면 '주문하기'를 누를 때 시각장애 이해 미션(약 5분)이 먼저 나옵니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,missionEnabled:!p.missionEnabled}))} aria-label="미션 이벤트 켜기/끄기" style={{width:48,height:26,borderRadius:13,border:'none',background:form.missionEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.missionEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
-        </div>
-        {form.missionEnabled&&(
-          <div>
-            <div style={{fontSize:12,color:'#555',marginBottom:4}}>미션 ID (바꾸면 모든 학생이 미션을 다시 해야 합니다)</div>
-            <input value={form.missionId||''} onChange={e=>setForm(p=>({...p,missionId:e.target.value.trim()}))} placeholder="예: vision-2026-11" style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:10}} />
-            <div style={{fontSize:12,color:'#555',marginBottom:4}}>미션 게임 주소 (다른 사이트에 올린 게임은 https:// 주소 전체를 넣으세요)</div>
-            <input value={form.missionUrl||''} onChange={e=>setForm(p=>({...p,missionUrl:e.target.value.trim(),missionUrlManual:true}))} placeholder="예: https://gg-vi.vercel.app" style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,marginBottom:6}} />
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
-              <button onClick={()=>setForm(p=>({...p,missionUrl:INIT_SETTINGS.missionUrl,missionUrlManual:false}))} style={{border:`1px solid ${form.missionUrl===INIT_SETTINGS.missionUrl?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:form.missionUrl===INIT_SETTINGS.missionUrl?P:'#555',fontWeight:700,cursor:'pointer'}}>🎮 도트판 게임 (기본)</button>
-              <button onClick={()=>setForm(p=>({...p,missionUrl:LEGACY_MISSION_URL,missionUrlManual:true}))} style={{border:`1px solid ${form.missionUrl===LEGACY_MISSION_URL?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:form.missionUrl===LEGACY_MISSION_URL?P:'#555',cursor:'pointer'}}>예전 게임 (쿠폰 없음)</button>
-            </div>
-            <a href={missionSrc(form.missionUrl||INIT_SETTINGS.missionUrl,'preview')} target="_blank" rel="noreferrer" style={{display:'block',textAlign:'center',fontSize:13,color:P,fontWeight:700,marginBottom:6}}>🎮 미션 게임 미리 해보기</a>
-            <MissionDeviceStatus missionId={form.missionId} />
-            <MissionCouponAdmin missionId={form.missionId} />
-            <div style={{fontSize:12,color:'#555',margin:'12px 0 6px'}}>미션 쿠폰 혜택 (이미 나간 쿠폰에도 바로 적용돼요)</div>
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
-              {[['all','🕒 운영시간·휴무일·한도 모두 풀기'],['limit','한도만 풀기']].map(([v,l])=>{ const on=(form.missionCouponType||'all')===v; return <button key={v} onClick={()=>setForm(p=>({...p,missionCouponType:v}))} style={{border:`1px solid ${on?P:'#ddd'}`,background:'#fff',borderRadius:16,padding:'6px 12px',fontSize:12,color:on?P:'#555',fontWeight:on?700:400,cursor:'pointer'}}>{l}</button>; })}
-            </div>
-            <div style={{fontSize:11,color:P,marginTop:4,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
-          </div>
-        )}
-      </div>
-
-      <button onClick={save} style={{width:'100%',height:48,borderRadius:24,border:'none',background:saved?'#4caf50':P,color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',transition:'background 0.3s'}}>{saved?'✅ 저장 완료':'전체 설정 저장'}</button>
-
-      {/* 보너스 / 운영시간 초월 쿠폰 */}
-      <SH>🎁 보너스 · 운영시간 초월 쿠폰</SH>
-      <CouponManager />
-
-      {/* 하루 주문 수량 설정 */}
-      {/* 주문 접수 시작 시간 */}
-      <SH>⏰ 주문 접수 시작 시간</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
-          <div>
-            <div style={{fontSize:13,fontWeight:700}}>접수 시작 시간 제한 사용</div>
-            <div style={{fontSize:11,color:'#888',marginTop:2}}>설정한 시간 이전에는 주문할 수 없습니다</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,orderStartEnabled:!p.orderStartEnabled}))} style={{width:48,height:26,borderRadius:13,border:'none',background:form.orderStartEnabled?P:'#ccc',cursor:'pointer',position:'relative',flexShrink:0,transition:'background 0.2s'}}>
-            <div style={{width:20,height:20,borderRadius:50,background:'#fff',position:'absolute',top:3,left:form.orderStartEnabled?25:3,transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}} />
-          </button>
-        </div>
-        {form.orderStartEnabled&&(
-          <div>
-            <div style={{fontSize:12,color:'#555',marginBottom:6}}>접수 시작 시간</div>
-            <select value={form.orderStartTime||'08:00'} onChange={e=>setForm(p=>({...p,orderStartTime:e.target.value}))} style={{width:'100%',padding:'10px 8px',border:`1.5px solid ${P}`,borderRadius:10,fontSize:14,background:'#fff',cursor:'pointer',color:'#111',fontWeight:700}}>
-              {ALL_TIME_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}
-            </select>
-            <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>매일 {form.orderStartTime||'08:00'} 부터 주문 접수 시작</div>
-          </div>
-        )}
-      </div>
-
-      {/* 하루 주문 수량 한도 */}
-      <SH>💳 1인 월 주문 한도</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{fontSize:13,color:'#555',marginBottom:10}}>한 사람이 한 달에 주문할 수 있는 금액입니다. 이벤트나 연속 운영 때는 풀어 둘 수 있어요.</div>
-        <div style={{display:'flex',gap:6,marginBottom:10}}>
-          {[{id:'on',label:'적용'},{id:'off',label:'해제'},{id:'period',label:'기간만 해제'}].map(o=>{ const on=(form.monthlyLimitMode||'on')===o.id; return (
-            <button key={o.id} onClick={()=>setForm(p=>({...p,monthlyLimitMode:o.id}))} style={{flex:1,padding:'9px 4px',border:`2px solid ${on?P:'#e0e0e0'}`,borderRadius:10,background:on?PLIGHT:'#fff',color:on?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{o.label}</button>
-          ); })}
-        </div>
-        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:6}}>한도 금액</div>
-        <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
-          {[10000,15000,20000,30000].map(n=>{ const on=(Number(form.monthlyLimitAmount)||10000)===n; return <button key={n} onClick={()=>setForm(p=>({...p,monthlyLimitAmount:n}))} style={{flex:1,minWidth:64,padding:'7px 0',border:`1.5px solid ${on?P:'#ddd'}`,borderRadius:20,background:on?P:'#fff',color:on?'#fff':'#555',fontSize:12,fontWeight:700,cursor:'pointer'}}>{fmt(n)}</button>; })}
-        </div>
-        <input type="number" min="1000" step="1000" value={form.monthlyLimitAmount??10000} onChange={e=>setForm(p=>({...p,monthlyLimitAmount:Number(e.target.value)||0}))} style={{...S.input,marginBottom:0}} aria-label="월 한도 금액" />
-        {form.monthlyLimitMode==='period' && (
-          <div style={{display:'flex',gap:8,marginTop:10}}>
-            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 시작일</div><input type="date" value={form.monthlyLimitOffStart||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffStart:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
-            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>해제 종료일 (이날까지)</div><input type="date" value={form.monthlyLimitOffEnd||''} onChange={e=>setForm(p=>({...p,monthlyLimitOffEnd:e.target.value}))} style={{...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0}} /></div>
-          </div>
-        )}
-        {(()=>{ const lim=monthlyLimitOf(form); const mode=form.monthlyLimitMode||'on';
-          const txt = lim ? (mode==='period' ? `● 지금은 적용 중 (${fmt(lim)}) · ${form.monthlyLimitOffStart||'…'} ~ ${form.monthlyLimitOffEnd||'…'} 동안 해제` : `● 지금 적용 중: 1인 한 달 ${fmt(lim)}`) : (mode==='period' ? `● 지금 해제 중 · ${form.monthlyLimitOffEnd?form.monthlyLimitOffEnd+'까지, 다음 날 자동으로 다시 적용':'종료일 없음'}` : '● 지금 해제 중 · 다시 켤 때까지 한도 없이 주문');
-          return <div style={{fontSize:12,fontWeight:700,color:lim?'#2e7d32':'#e65100',marginTop:10}}>{txt}</div>; })()}
-        <div style={{fontSize:11,color:P,marginTop:8,textAlign:'center'}}>※ 아래 '전체 설정 저장'을 눌러야 적용됩니다</div>
-      </div>
-
-      <SH>🧋 하루 주문 수량 한도</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{fontSize:13,color:'#555',marginBottom:12}}>하루 전체 주문 가능한 최대 음료 잔 수를 설정합니다</div>
-        <div style={{display:'flex',alignItems:'center',gap:12}}>
-          <button onClick={()=>setForm(p=>({...p,dailyLimit:Math.max(1,(p.dailyLimit??15)-1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',fontSize:20,cursor:'pointer',color:P,fontWeight:700}}>－</button>
-          <div style={{flex:1,textAlign:'center'}}>
-            <div style={{fontSize:36,fontWeight:800,color:P}}>{form.dailyLimit??15}</div>
-            <div style={{fontSize:12,color:'#888'}}>잔 / 하루</div>
-          </div>
-          <button onClick={()=>setForm(p=>({...p,dailyLimit:Math.min(150,(p.dailyLimit??15)+1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',fontSize:20,cursor:'pointer',color:P,fontWeight:700}}>＋</button>
-        </div>
-        <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
-          {[10,20,30,50,100,150].map(n=>(
-            <button key={n} onClick={()=>setForm(p=>({...p,dailyLimit:n}))} style={{flex:1,minWidth:40,padding:'6px 0',border:`1.5px solid ${(form.dailyLimit??15)===n?P:'#ddd'}`,borderRadius:20,background:(form.dailyLimit??15)===n?P:'#fff',color:(form.dailyLimit??15)===n?'#fff':'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{n}잔</button>
           ))}
+          <button onClick={()=>setForm(p=>({...p,quizQuestions:[...(p.quizQuestions||[]),{q:'',options:['','','',''],answer:0}]}))} style={{width:'100%',height:40,borderRadius:10,border:`1.5px dashed ${P}`,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer',marginBottom:12}}>＋ 문제 추가</button>
+          <div style={{fontSize:12,color:'#555',marginBottom:4}}>동의 문구 (비우면 동의 칸이 사라집니다)</div>
+          <textarea value={form.consentText||''} onChange={e=>setForm(p=>({...p,consentText:e.target.value}))} rows={3} style={{width:'100%',boxSizing:'border-box',padding:'10px',border:'1.5px solid #ddd',borderRadius:10,fontSize:16,resize:'vertical',fontFamily:'inherit'}} />
         </div>
+      )}
+    </div>
+        </SetCard>
+      </>}
+      {group==='look' && <>
+        <SetCard title="🏫 학교 정보" badge={[form.school?.name||'','info']} open={!!openCards['school']} onToggle={()=>toggleCard('school')}>
+    <div>
+      <div style={{fontSize:12,color:'#888',marginBottom:10}}>홈 화면에 표시될 학교 아이콘과 이름</div>
+      <div style={{display:'flex',gap:10,alignItems:'center',marginBottom:10}}>
+        <EmojiPicker value={form.school?.icon||'🏫'} onChange={v=>upSchool('icon',v)} />
+        <input value={form.school?.name||''} onChange={e=>upSchool('name',e.target.value)} placeholder="학교 이름" style={{...S.input,flex:1,marginBottom:0}} />
       </div>
-
-      {/* QR 코드 */}
-      <SH>📱 QR 코드</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:16,marginBottom:16}}>
-        <div style={{fontSize:13,color:'#555',marginBottom:12}}>앱 주소를 QR코드로 공유하세요</div>
-        {(()=>{
-          const url = encodeURIComponent(window.location.origin);
-          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${url}&bgcolor=ffffff&color=000000&margin=10`;
-          return (
-            <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:12}}>
-              <div style={{background:'#fff',borderRadius:12,padding:12,boxShadow:'0 2px 8px rgba(0,0,0,0.08)'}}>
-                <img src={qrUrl} alt="QR코드" style={{width:180,height:180,borderRadius:8}} />
-              </div>
-              <div style={{fontSize:12,color:'#888',textAlign:'center',wordBreak:'break-all',padding:'0 8px'}}>{window.location.origin}</div>
-              <div style={{display:'flex',gap:8,width:'100%'}}>
-                <button onClick={()=>{
-                  const a=document.createElement('a');
-                  a.href=qrUrl; a.download='daun-drinks-qr.png'; a.click();
-                }} style={{flex:1,padding:'10px 0',border:`1.5px solid ${P}`,borderRadius:12,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>
-                  💾 QR 저장
-                </button>
-                <button onClick={()=>{
-                  navigator.clipboard?.writeText(window.location.origin)
-                  .then(()=>alert('주소가 복사되었습니다!'))
-                  .catch(()=>alert(window.location.origin));
-                }} style={{flex:1,padding:'10px 0',border:'1.5px solid #ddd',borderRadius:12,background:'#fff',color:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>
-                  🔗 주소 복사
-                </button>
-              </div>
-            </div>
-          );
-        })()}
+      <div style={{padding:'8px 12px',background:'#fff',borderRadius:10,fontSize:13,color:P,fontWeight:600}}>미리보기: {form.school?.icon||'🏫'} {form.school?.name||'학교 이름'}</div>
+    </div>
+        </SetCard>
+        <SetCard title="🎨 앱 테마" badge={[(THEME_PRESETS.find(t=>t.id===(form.themeId||'green'))||{}).name||'','info']} open={!!openCards['theme']} onToggle={()=>toggleCard('theme')}>
+    <div>
+      <div style={{fontSize:13,color:'#555',marginBottom:12}}>앱 전체 색상 테마를 선택합니다</div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+        {THEME_PRESETS.map(t=>(
+          <button key={t.id} onClick={()=>setForm(p=>({...p,themeId:t.id}))} style={{padding:'10px 8px',border:`2px solid ${(form.themeId||'green')===t.id?t.P:'#e0e0e0'}`,borderRadius:12,background:(form.themeId||'green')===t.id?t.light:'#fff',cursor:'pointer',display:'flex',alignItems:'center',gap:8}}>
+            <div style={{width:20,height:20,borderRadius:50,background:t.P,flexShrink:0}} />
+            <span style={{fontSize:12,fontWeight:700,color:(form.themeId||'green')===t.id?t.P:'#555'}}>{t.name}</span>
+          </button>
+        ))}
       </div>
-
-      {/* 10분 슬롯당 주문 건수 */}
-      <SH>⏱️ 10분당 최대 잔 수</SH>
-      <div style={{background:'#f8f8f8',borderRadius:14,padding:14,marginBottom:16}}>
-        <div style={{fontSize:13,color:'#555',marginBottom:12}}>같은 배달 시간(10분 슬롯)에 받을 수 있는 최대 잔 수 (2잔 주문은 2자리)</div>
-        <div style={{display:'flex',alignItems:'center',gap:12}}>
-          <button onClick={()=>setForm(p=>({...p,slotLimit:Math.max(1,(p.slotLimit??3)-1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>－</button>
-          <div style={{flex:1,textAlign:'center'}}>
-            <div style={{fontSize:36,fontWeight:800,color:P}}>{form.slotLimit??3}</div>
-            <div style={{fontSize:12,color:'#888'}}>잔 / 10분</div>
+    </div>
+        </SetCard>
+        <SetCard title="🖼 배너 설정" badge={null} open={!!openCards['banner']} onToggle={()=>toggleCard('banner')}>
+    <div>
+      <div style={{fontSize:12,color:'#888',marginBottom:10}}>홈 화면 배너의 문구와 이미지를 설정합니다</div>
+      <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>서비스 라벨 (배너 상단 작은 글씨)</div>
+      <input value={form.banner?.serviceLabel||''} onChange={e=>upBanner('serviceLabel',e.target.value)} placeholder="음료 주문 서비스" style={S.input} />
+      <TextStyleBar label="서비스 라벨 스타일" value={form.banner?.serviceLabelStyle||{}} onChange={v=>upBanner('serviceLabelStyle',v)} />
+      <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>헤드라인 문구</div>
+      <input value={form.banner?.headline||''} onChange={e=>upBanner('headline',e.target.value)} placeholder="음료를 주문하세요 🍹" style={S.input} />
+      <TextStyleBar label="헤드라인 스타일" value={form.banner?.headlineStyle||{}} onChange={v=>upBanner('headlineStyle',v)} />
+      <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>서브 문구</div>
+      <input value={form.banner?.subtext||''} onChange={e=>upBanner('subtext',e.target.value)} placeholder="매일 신선하게 준비됩니다" style={S.input} />
+      <TextStyleBar label="서브 문구 스타일" value={form.banner?.subtextStyle||{}} onChange={v=>upBanner('subtextStyle',v)} />
+      <BannerFxSettings banner={form.banner} themeColor={P} onChange={upBanner} />
+      <BannerDrinkPicker value={form.banner?.drinkIcon} themeColor={P} onChange={upBanner} />
+      <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:6}}>배너 이미지</div>
+      {form.banner?.image&&(
+        <div style={{marginBottom:8,position:'relative'}}>
+          <img src={form.banner.image} alt="" style={{width:'100%',height:80,objectFit:'cover',borderRadius:10}} onError={e=>e.target.style.display='none'} />
+          <button onClick={()=>upBanner('image','')} style={{position:'absolute',top:4,right:4,background:'rgba(0,0,0,0.5)',border:'none',borderRadius:50,width:24,height:24,color:'#fff',fontSize:12,cursor:'pointer'}}>✕</button>
+        </div>
+      )}
+      <input ref={imgFileRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleBannerImg} />
+      <div style={{display:'flex',gap:8}}>
+        <button onClick={()=>imgFileRef.current?.click()} style={{flex:1,...S.addRowBtn,marginBottom:0,padding:'8px'}}>📁 이미지 파일</button>
+      </div>
+      <input value={form.banner?.image?.startsWith('data:')?'':(form.banner?.image||'')} onChange={e=>upBanner('image',e.target.value)} placeholder="또는 이미지 URL 입력" style={{...S.input,marginTop:8}} />
+      {/* 미리보기 */}
+      <div style={{marginTop:10,borderRadius:12,background:`linear-gradient(135deg,${P},${PGRAD})`,padding:'12px 16px',color:'#fff',overflow:'hidden',position:'relative',minHeight:60}}>
+        <BannerFx banner={form.banner} themeColor={P} />
+        {form.banner?.image&&<img src={form.banner.image} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:0.25}} onError={e=>e.target.style.display='none'} />}
+        <div style={{position:'relative',zIndex:1,display:'flex',alignItems:'center'}}>
+          <div style={{flex:1}}>
+            <div style={{fontSize:10,opacity:0.8,marginBottom:2}}>음료 주문 서비스</div>
+            <div style={{fontSize:14,fontWeight:800}}>{form.banner?.headline||'헤드라인'}</div>
+            <div style={{fontSize:11,opacity:0.8,marginTop:3}}>{form.banner?.subtext||'서브 문구'}</div>
           </div>
-          <button onClick={()=>setForm(p=>({...p,slotLimit:Math.min(20,(p.slotLimit??3)+1)}))} style={{width:40,height:40,borderRadius:50,border:`1.5px solid ${P}`,background:'#fff',cursor:'pointer',fontSize:20,color:P,fontWeight:700}}>＋</button>
+          <BannerDrink id={form.banner?.drinkIcon} size={48} />
         </div>
-        <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
-          {[1,2,3,5,10,20].map(n=>(
-            <button key={n} onClick={()=>setForm(p=>({...p,slotLimit:n}))} style={{flex:1,minWidth:40,padding:'6px 0',border:`1.5px solid ${(form.slotLimit??3)===n?P:'#ddd'}`,borderRadius:20,background:(form.slotLimit??3)===n?P:'#fff',color:(form.slotLimit??3)===n?'#fff':'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{n}건</button>
-          ))}
-        </div>
-        <div style={{fontSize:11,color:'#888',marginTop:8}}>예: 4잔 설정 시 10:30에 1잔+1잔+2잔이 주문되면 해당 시간 마감</div>
       </div>
-
-      {/* 비밀번호 변경 */}
-      <div style={{marginTop:24}}>
-        <SH>🔐 관리자 비밀번호 변경</SH>
-        <PwChangeSection currentPw={form.adminPassword||'admin1234'} onSave={newPw=>{const updated={...form,adminPassword:newPw}; setForm(updated); onSave(updated);}} />
+    </div>
+        </SetCard>
+        <SetCard title="📱 QR 코드" badge={null} open={!!openCards['qr']} onToggle={()=>toggleCard('qr')}>
+    <div>
+      <div style={{fontSize:13,color:'#555',marginBottom:12}}>앱 주소를 QR코드로 공유하세요</div>
+      {(()=>{
+        const url = encodeURIComponent(window.location.origin);
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${url}&bgcolor=ffffff&color=000000&margin=10`;
+        return (
+          <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:12}}>
+            <div style={{background:'#fff',borderRadius:12,padding:12,boxShadow:'0 2px 8px rgba(0,0,0,0.08)'}}>
+              <img src={qrUrl} alt="QR코드" style={{width:180,height:180,borderRadius:8}} />
+            </div>
+            <div style={{fontSize:12,color:'#888',textAlign:'center',wordBreak:'break-all',padding:'0 8px'}}>{window.location.origin}</div>
+            <div style={{display:'flex',gap:8,width:'100%'}}>
+              <button onClick={()=>{
+                const a=document.createElement('a');
+                a.href=qrUrl; a.download='daun-drinks-qr.png'; a.click();
+              }} style={{flex:1,padding:'10px 0',border:`1.5px solid ${P}`,borderRadius:12,background:'#fff',color:P,fontSize:13,fontWeight:700,cursor:'pointer'}}>
+                💾 QR 저장
+              </button>
+              <button onClick={()=>{
+                navigator.clipboard?.writeText(window.location.origin)
+                .then(()=>alert('주소가 복사되었습니다!'))
+                .catch(()=>alert(window.location.origin));
+              }} style={{flex:1,padding:'10px 0',border:'1.5px solid #ddd',borderRadius:12,background:'#fff',color:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>
+                🔗 주소 복사
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+        </SetCard>
+      </>}
+      {group==='etc' && <>
+        <SetCard title="✈️ 텔레그램 알림" badge={form.telegram?.enabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['tg']} onToggle={()=>toggleCard('tg')}>
+    <div style={{background:'#f0f4ff',borderRadius:14,padding:14,marginBottom:14}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:form.telegram.enabled?12:0}}>
+        <span style={{fontWeight:600,fontSize:14}}>텔레그램 (단체방 지원)</span>
+        <Tog on={form.telegram.enabled} color={P} onChange={()=>upTg('enabled',!form.telegram.enabled)} />
+      </div>
+      {form.telegram.enabled&&<>
+        <div style={{fontSize:11,color:'#555',background:'#fff',borderRadius:10,padding:'10px 12px',marginBottom:10,lineHeight:1.65}}>1. @BotFather → /newbot → Token 발급<br/>2. 봇을 그룹에 초대 → getUpdates로 Chat ID 확인<br/><span style={{color:P,fontWeight:600}}>✅ 학급 단체방으로 알림 가능!</span></div>
+        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Bot Token</div>
+        <input value={form.telegram.token} onChange={e=>upTg('token',e.target.value)} placeholder="1234567890:AAH..." style={S.input} />
+        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Chat ID</div>
+        <input value={form.telegram.chatId} onChange={e=>upTg('chatId',e.target.value)} placeholder="-1001234567890" style={S.input} />
+        <button onClick={testTg} disabled={!form.telegram.token||!!testing} style={{...S.testBtn,opacity:!form.telegram.token||testing?0.5:1}}>{testing==='tg'?'⏳ 테스트 중...':'🔗 연결 테스트'}</button>
+        {testResult?.s==='tg'&&<TestBadge result={testResult} />}
+      </>}
+    </div>
+        </SetCard>
+        <SetCard title="💬 카카오톡 알림" badge={form.kakao?.enabled?['켜짐','on']:['꺼짐','off']} open={!!openCards['kk']} onToggle={()=>toggleCard('kk')}>
+    <div style={{background:'#fffde7',borderRadius:14,padding:14,marginBottom:24}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:form.kakao.enabled?12:0}}>
+        <span style={{fontWeight:600,fontSize:14}}>카카오톡 (나에게 보내기)</span>
+        <Tog on={form.kakao.enabled} color='#FAE100' onChange={()=>upKk('enabled',!form.kakao.enabled)} />
+      </div>
+      {form.kakao.enabled&&<>
+        <div style={{fontSize:11,color:'#555',background:'#fff',borderRadius:10,padding:'10px 12px',marginBottom:10,lineHeight:1.65}}>developers.kakao.com → 앱 생성 → Access Token 발급<br/><span style={{color:'#e65100'}}>⚠️ 단체방 불가, 나에게 보내기만 지원</span></div>
+        <div style={{fontSize:12,fontWeight:600,color:'#555',marginBottom:4}}>Access Token</div>
+        <input value={form.kakao.accessToken} onChange={e=>upKk('accessToken',e.target.value)} placeholder="카카오 Access Token" style={S.input} />
+        <button onClick={testKk} disabled={!form.kakao.accessToken||!!testing} style={{...S.testBtn,background:'#FAE100',color:'#3C1E1E',opacity:!form.kakao.accessToken||testing?0.5:1}}>{testing==='kk'?'⏳ 테스트 중...':'🔗 연결 테스트'}</button>
+        {testResult?.s==='kk'&&<TestBadge result={testResult} />}
+      </>}
+    </div>
+        </SetCard>
+        <SetCard title="🔐 관리자 비밀번호 변경" badge={null} open={!!openCards['pw']} onToggle={()=>toggleCard('pw')}>
+      <PwChangeSection currentPw={form.adminPassword||'admin1234'} onSave={newPw=>{const updated={...form,adminPassword:newPw}; setForm(updated); onSave(updated);}} />
+        </SetCard>
+      </>}
+      </div>
+      {/* 항상 보이는 저장 막대: 모든 설정을 한 번에 저장 */}
+      <div style={{flexShrink:0,padding:'10px 14px',borderTop:'1px solid #eee',background:'#fff',display:'flex',alignItems:'center',gap:10}}>
+        <div style={{flex:1,fontSize:12,fontWeight:700,color:dirty?'#e65100':'#999'}}>{dirty?'● 저장하지 않은 변경이 있어요':'변경 사항 없음'}</div>
+        <button onClick={()=>{ save(); setBaseline(JSON.stringify(form)); }} style={{height:44,padding:'0 22px',borderRadius:22,border:'none',background:saved?'#4caf50':dirty?P:'#bbb',color:'#fff',fontSize:14,fontWeight:800,cursor:'pointer',transition:'background 0.3s'}}>{saved?'✅ 저장 완료':'💾 설정 저장'}</button>
       </div>
     </div>
   );
@@ -2827,7 +2825,6 @@ function MissionCouponAdmin({ missionId }) {
     </div>
   );
 }
-function SH({ children }) { return <div style={{fontSize:14,fontWeight:700,color:'#333',marginBottom:10,paddingBottom:6,borderBottom:`2px solid ${P}20`}}>{children}</div>; }
 function Tog({ on, color, onChange }) { return <div onClick={onChange} style={{width:50,height:28,borderRadius:14,background:on?color:'#ddd',position:'relative',cursor:'pointer',transition:'background 0.25s',flexShrink:0}}><div style={{width:24,height:24,borderRadius:12,background:'#fff',position:'absolute',top:2,left:on?24:2,transition:'left 0.25s',boxShadow:'0 1px 4px rgba(0,0,0,0.2)'}} /></div>; }
 function TestBadge({ result }) { return <div style={{marginTop:10,padding:'10px 14px',borderRadius:10,background:result.ok?'#e8f5e9':'#ffebee'}}><span style={{fontWeight:700,color:result.ok?'#2e7d32':'#c62828',fontSize:14}}>{result.ok?'✅ 성공!':'❌ 실패'}</span>{!result.ok&&result.error&&<div style={{fontSize:12,color:'#888',marginTop:4}}>{result.error}</div>}</div>; }
 
