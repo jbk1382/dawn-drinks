@@ -895,7 +895,7 @@ export default function App() {
   return (
     <div style={S.shell}>
       <div style={(xmas && !['admin','adminEdit'].includes(screen)) ? {...S.phone,background:'linear-gradient(180deg,#e6effa 0%,#f3f7fc 60%,#fbfdff 100%)'} : S.phone}>
-        {screen==="home"     && <HomeScreen school={settings.school} banner={settings.banner} categories={cats.filter(c=>c.visible)} onSelect={cat=>{setSelCat(cat);setScreen("list");}} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } if(isAdmin){setAdminTab("drinks");setScreen("admin");}else{setAdminLoginModal(true);} }} cartCount={cartCount} onCart={()=>setScreen("cart")} userName={userName} onHistory={()=>setScreen("history")} dailyLimit={settings.dailyLimit??15} deliveryHours={settings.deliveryHours} xmas={xmas ? settings : null} snowOff={snowOff} onToggleSnow={toggleSnow} />}
+        {screen==="home"     && <HomeScreen school={settings.school} banner={settings.banner} categories={cats.filter(c=>c.visible)} onSelect={cat=>{setSelCat(cat);setScreen("list");}} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } if(isAdmin){setAdminTab("drinks");setScreen("admin");}else{setAdminLoginModal(true);} }} cartCount={cartCount} onCart={()=>setScreen("cart")} userName={userName} onHistory={()=>setScreen("history")} dailyLimit={settings.dailyLimit??15} deliveryHours={settings.deliveryHours} monthlyLimit={monthlyLimitOf(settings)} limitSettings={settings} xmas={xmas ? settings : null} snowOff={snowOff} onToggleSnow={toggleSnow} />}
         {screen==="list"     && <ListScreen category={selCat} drinks={drinks.filter(d=>{ if(d.visible===false) return false; if(!selCat) return true; if(selCat.label?.includes('추천')||selCat.icon==='⭐') return d.featured===true||d.categoryId===selCat.id; return d.categoryId===selCat.id; })} onBack={()=>setScreen("home")} onSelect={d=>{setSelDrink(d);setScreen("detail");}} cartCount={cartCount} onCart={()=>setScreen("cart")} />}
         {screen==="detail"   && selDrink && <DetailScreen drink={{...selDrink, sizes: visibleSizes(selDrink, settings)}} onBack={()=>setScreen("list")} onAddToCart={addToCart} qtyLocked={!!couponOnlyStatus(settings)} />}
         {screen==="cart"     && <CartScreen cart={cart} totalPrice={cartTotal} onBack={()=>setScreen("home")} onRemove={id=>setCart(p=>p.filter(i=>i.cartId!==id))} onCheckout={handleCheckout} />}
@@ -1039,7 +1039,10 @@ function LoginScreen({ onLogin }) {
 }
 
 // ─── HOME ─────────────────────────────────────────────────────
-function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, onCart, userName, onHistory, dailyLimit=15, deliveryHours={}, xmas=null, snowOff=false, onToggleSnow }) {
+function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, onCart, userName, onHistory, dailyLimit=15, deliveryHours={}, monthlyLimit=null, limitSettings={}, xmas=null, snowOff=false, onToggleSnow }) {
+  // 이번 달 바우처(월 주문 한도) 사용액: 홈에 올 때마다 주문 기록에서 다시 계산
+  const [mUsed, setMUsed] = useState(null);
+  useEffect(() => { let alive = true; getMonthlyUsed(userName).then(v => { if (alive) setMUsed(v); }); return () => { alive = false; }; }, [userName]);
   const icon = school?.icon || '🏫';
   const schoolName = school?.name || '학교 음료 주문';
   const nameColor = school?.nameColor || P;
@@ -1093,6 +1096,35 @@ function HomeScreen({ school, banner, categories, onSelect, onAdmin, cartCount, 
           <div style={{display:'flex',alignItems:'center',gap:8}}><span>📋</span><span style={{fontSize:14,fontWeight:600,color:X?'#fff':P}}>내 주문 내역 보기</span></div>
           <span style={{color:X?'#fff':'#555',fontSize:18}}>›</span>
         </button>
+
+        {(()=>{ // 내 바우처 카드
+          const X2=X; const box={margin:'0 16px 14px',padding:'12px 16px',borderRadius:12,background:X2?'rgba(255,255,255,0.12)':PLIGHT,border:X2?'1px solid rgba(255,255,255,0.22)':`1px solid ${P}30`};
+          const tc=X2?'#fff':'#333', sub=X2?'rgba(255,255,255,0.75)':'#888';
+          const used=mUsed??0; const month=new Date().getMonth()+1;
+          if (!monthlyLimit) return (
+            <div style={box}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <span style={{fontSize:14,fontWeight:700,color:tc}}>💳 {month}월 바우처</span>
+                <span style={{fontSize:13,fontWeight:800,color:X2?'#ffd54a':P}}>한도 해제 중 🎉</span>
+              </div>
+              <div style={{fontSize:12,color:sub,marginTop:4}}>{limitSettings.monthlyLimitMode==='period'&&limitSettings.monthlyLimitOffEnd?`${limitSettings.monthlyLimitOffEnd.slice(5).replace('-','/')}까지 금액 제한 없이 주문할 수 있어요`:'지금은 금액 제한 없이 주문할 수 있어요'} · 이번 달 사용 {mUsed==null?'…':fmt(used)}</div>
+            </div>
+          );
+          const remain=Math.max(0,monthlyLimit-used); const pct=Math.min(100,Math.round(used/monthlyLimit*100));
+          const col=remain<=0?'#e53935':remain<3000?'#fb8c00':(X2?'#7ee2a8':P);
+          return (
+            <div style={box}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
+                <span style={{fontSize:14,fontWeight:700,color:tc}}>💳 {month}월 바우처</span>
+                <span style={{fontSize:13,fontWeight:800,color:col}}>{mUsed==null?'확인 중…':`남은 금액 ${fmt(remain)}`}</span>
+              </div>
+              <div style={{background:X2?'rgba(255,255,255,0.2)':'rgba(0,0,0,0.08)',borderRadius:4,height:7}}>
+                <div style={{width:`${mUsed==null?0:pct}%`,height:'100%',borderRadius:4,background:col,transition:'width 0.5s'}} />
+              </div>
+              <div style={{fontSize:11,color:sub,marginTop:5}}>사용 {mUsed==null?'…':fmt(used)} / {fmt(monthlyLimit)}{remain<=0&&mUsed!=null?' · 이번 달 한도를 다 썼어요':''}</div>
+            </div>
+          );
+        })()}
 
         <div style={{padding:'4px 20px 10px',fontSize:15,fontWeight:700,color:X?'#fff':'#222'}}>{X?'🎄 카테고리':'카테고리'}</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,padding:'0 16px 16px'}}>
@@ -1437,9 +1469,10 @@ function OrderModal({ monthlyLimit=MONTHLY_LIMIT, totalPrice, userName, delivery
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',background:'#f8f8f8',borderRadius:12,padding:'12px 16px',marginBottom:16}}>
           <span style={{fontSize:14,color:'#666'}}>합계 금액</span><span style={{fontSize:20,fontWeight:800,color:P}}>{fmt(totalPrice)}</span>
         </div>
+        <div style={{fontSize:12,textAlign:'center',marginBottom:8,fontWeight:600,color:canOrder?P:'#999'}}>{canOrder?"👇 '주문하기'를 눌러야 주문이 접수돼요":'위 내용을 채우면 주문하기 버튼이 켜져요'}</div>
         <div style={{display:'flex',gap:10}}>
           <button onClick={onCancel} style={{flex:1,height:48,borderRadius:24,border:'1.5px solid #ddd',background:'#f5f5f5',fontSize:15,fontWeight:700,cursor:'pointer',color:'#333'}}>취소</button>
-          <button onClick={submit} disabled={loading||!canOrder} style={{flex:2,height:48,borderRadius:24,border:'none',background:(loading||!canOrder)?'#bbb':P,color:'#fff',fontSize:15,fontWeight:700,cursor:(loading||!canOrder)?'default':'pointer'}}>{loading?"처리 중...":"주문 완료"}</button>
+          <button onClick={submit} disabled={loading||!canOrder} style={{flex:2,height:48,borderRadius:24,border:'none',background:(loading||!canOrder)?'#bbb':P,color:'#fff',fontSize:15,fontWeight:700,cursor:(loading||!canOrder)?'default':'pointer'}}>{loading?"주문 접수 중...":"🛒 주문하기"}</button>
         </div>
       </div>
     </div>
