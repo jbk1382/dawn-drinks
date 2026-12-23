@@ -316,6 +316,37 @@ async function pushOrder(name, order) {
 }
 // 월 주문 한도 관리 (localStorage - 기기별)
 const MONTHLY_LIMIT = 10000; // 월 개인 한도 (기본값)
+// 휴무 모드
+const CLOSED_PRESETS = {
+  winter: { emoji:'☃️', title:'겨울방학 동안 쉬어요', message:'따뜻한 방학 보내세요! 새 학기에 맛있는 음료로 다시 만나요.' },
+  summer: { emoji:'🏖️', title:'여름방학 동안 쉬어요', message:'시원한 방학 보내세요! 개학하면 다시 만나요.' },
+  exam:   { emoji:'📚', title:'시험 기간이라 쉬어요', message:'시험 잘 보세요! 시험이 끝나면 다시 문을 열어요.' },
+  other:  { emoji:'🔧', title:'잠시 쉬어 가요', message:'지금은 주문을 받지 않아요. 곧 다시 만나요.' },
+};
+function closedActive(s) {
+  if (!s?.closedEnabled) return false;
+  const t = localDateStr();
+  if (s.closedStart && t < s.closedStart) return false;
+  if (s.closedEnd && t > s.closedEnd) return false;
+  return true;
+}
+function closedInfo(s) {
+  const p = CLOSED_PRESETS[s?.closedReason] || CLOSED_PRESETS.other;
+  return { emoji:p.emoji, title:s?.closedTitle || p.title, message:s?.closedMessage || p.message, reopen:s?.closedReopen || '' };
+}
+function ClosedScreen({ info, schoolName, onAdmin }) {
+  return (
+    <div style={{flex:1,position:'relative',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'32px 28px',textAlign:'center',background:`linear-gradient(170deg,${PLIGHT} 0%,#ffffff 70%)`}}>
+      <div style={{fontSize:13,fontWeight:700,color:P,marginBottom:18}}>{schoolName}</div>
+      <div style={{fontSize:80,lineHeight:1}}>{info.emoji}</div>
+      <div style={{fontSize:22,fontWeight:800,color:'#222',marginTop:18,lineHeight:1.4}}>{info.title}</div>
+      <div style={{fontSize:14,color:'#666',marginTop:10,lineHeight:1.7,whiteSpace:'pre-line'}}>{info.message}</div>
+      {info.reopen&&<div style={{marginTop:22,padding:'10px 18px',borderRadius:20,background:P,color:'#fff',fontSize:14,fontWeight:700}}>📅 {info.reopen}에 다시 열어요</div>}
+      <div style={{marginTop:22,fontSize:12,color:'#aaa'}}>지금은 주문을 받지 않아요</div>
+      <button onClick={onAdmin} aria-label="관리자" style={{position:'absolute',right:14,bottom:14,width:36,height:36,borderRadius:18,border:'1px solid #eee',background:'#fff',fontSize:16,opacity:0.6,cursor:'pointer'}}>⚙️</button>
+    </div>
+  );
+}
 // 관리자 설정의 월 한도: 'on' 항상 적용 / 'off' 해제 / 'period' 정한 기간에만 해제. 해제 중이면 null
 function monthlyLimitOf(s) {
   const amount = Number(s?.monthlyLimitAmount) > 0 ? Number(s.monthlyLimitAmount) : MONTHLY_LIMIT;
@@ -623,6 +654,13 @@ const INIT_SETTINGS = {
   sizeOnlyEnabled: false,     // 행사용 일괄 사이즈 (모든 음료를 한 사이즈로만 판매)
   sizeOnlyLabel: "M",
   sizeOnlyDate: "",           // 적용 날짜(YYYY-MM-DD). 이 날에만 적용되고 지나면 자동으로 꺼짐
+  closedEnabled: false,      // 🏖️ 휴무 모드: 켜면 손님에게는 안내 화면만 (관리자는 ⚙️로 들어감)
+  closedReason: 'winter',    // winter 겨울방학 / summer 여름방학 / exam 시험 기간 / other 임시 휴무
+  closedStart: '',           // 비우면 바로
+  closedEnd: '',             // 이날까지 닫고 다음 날 자동으로 다시 열림 (비우면 끌 때까지)
+  closedTitle: '',
+  closedMessage: '',
+  closedReopen: '',          // 손님에게 보여 줄 다시 여는 날 (예: 3월 4일)
   monthlyLimitMode: 'on',     // 1인 월 주문 한도: 'on' 적용 / 'off' 해제 / 'period' 기간 동안만 해제
   monthlyLimitAmount: 10000,
   monthlyLimitOffStart: '',
@@ -747,6 +785,7 @@ export default function App() {
   };
 
   const handleOrder = async (info) => {
+    if (closedActive(settings)) { alert(`🏖️ 지금은 휴무 중이에요\n\n${closedInfo(settings).title}`); return; }
     // 테이크아웃 전용 날에는 배달 주문을 받지 않음
     if (isTakeoutOnly(settings)) {
       if (!info.isTakeout) { alert('🛍️ 오늘은 테이크아웃만 가능해요\n\n수령 방법을 테이크아웃으로 선택해 주세요.'); return; }
@@ -888,8 +927,17 @@ export default function App() {
   }, [settings.missionId, settings.missionUrl, userName]);
 
   if (booting) return <div style={S.shell}><div style={{...S.phone,display:'flex',alignItems:'center',justifyContent:'center'}}><div style={{textAlign:'center'}}><div style={{fontSize:48}}>🥤</div><div style={{color:'#888',marginTop:10}}>로딩 중...</div>{slowBoot&&<div style={{marginTop:14,fontSize:13,color:'#666',lineHeight:1.6}}>인터넷 연결이 느려요. 잠시만 기다려 주세요.<br/><button onClick={()=>window.location.reload()} style={{marginTop:10,padding:'8px 18px',border:'none',borderRadius:18,background:P,color:'#fff',fontSize:13,fontWeight:700,cursor:'pointer'}}>다시 시도</button></div>}</div></div></div>;
-  if (settings.quizEnabled && !quizPassed) return <div style={S.shell}><div style={S.phone}><QuizConsentScreen title={settings.quizTitle} questions={settings.quizQuestions} consentText={settings.consentText} onPass={()=>{ setQuizPassedStore(); setQuizPassed(true); }} /></div></div>;
-  if (!userName) return <div style={S.shell}><div style={S.phone}><LoginScreen onLogin={handleLogin} /></div></div>;
+  // 🏖️ 휴무 모드: 손님에게는 안내 화면만. 관리자는 ⚙️ → 비밀번호로 들어가 평소처럼 관리
+  const inAdmin = isAdmin && (screen==='admin' || screen==='adminEdit');
+  if (closedActive(settings) && !inAdmin) return (
+    <div style={S.shell}><div style={S.phone}>
+      <ClosedScreen info={closedInfo(settings)} schoolName={settings.school?.name||'Cafe Daun'} onAdmin={()=>{ if(!freshSettings){ notify('설정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; } setAdminLoginModal(true); }} />
+      {adminLoginModal && <AdminLoginModal correctPassword={settings.adminPassword||"admin1234"} onSuccess={()=>{setAdminLoginModal(false);setIsAdmin(true);setAdminTab("orders");setScreen("admin");}} onCancel={()=>setAdminLoginModal(false)} />}
+      {toast && <div style={S.toast}>{toast}</div>}
+    </div></div>
+  );
+  if (settings.quizEnabled && !quizPassed && !inAdmin) return <div style={S.shell}><div style={S.phone}><QuizConsentScreen title={settings.quizTitle} questions={settings.quizQuestions} consentText={settings.consentText} onPass={()=>{ setQuizPassedStore(); setQuizPassed(true); }} /></div></div>;
+  if (!userName && !inAdmin) return <div style={S.shell}><div style={S.phone}><LoginScreen onLogin={handleLogin} /></div></div>;
   if (successOrder) return <div style={S.shell}><div style={S.phone}><OrderSuccessScreen order={successOrder} xmas={xmas} snow={settings.xmasSnow !== false && !snowOff} onDone={()=>{setSuccessOrder(null);setScreen("home");}} /></div></div>;
 
   return (
@@ -2127,6 +2175,9 @@ function SettingsTab({ settings, drinks=[], onSave }) {
 
   const save=()=>{ onSave(form); setSaved(true); setTimeout(()=>setSaved(false),2000); };
   const [xmasSaved,setXmasSaved]=useState(false);
+  const [closedSaved,setClosedSaved]=useState(false);
+  const CLOSED_KEYS=['closedEnabled','closedReason','closedStart','closedEnd','closedTitle','closedMessage','closedReopen'];
+  const saveClosed=()=>{ const x={}; CLOSED_KEYS.forEach(k=>{ x[k]=form[k]; }); onSave({...settings,...x}); setClosedSaved(true); setTimeout(()=>setClosedSaved(false),2000); };
   const saveXmas=()=>{ const x={}; Object.keys(XMAS_DEFAULTS).forEach(k=>{ x[k]=form[k]; }); onSave({...settings,...x}); setXmasSaved(true); setTimeout(()=>setXmasSaved(false),2000); };
   const upSchool=(k,v)=>setForm(p=>({...p,school:{...p.school,[k]:v}}));
   const upBanner=(k,v)=>setForm(p=>({...p,banner:{...p.banner,[k]:v}}));
@@ -2153,6 +2204,37 @@ function SettingsTab({ settings, drinks=[], onSave }) {
 
   return (
     <div style={{flex:1,overflowY:'auto',minHeight:0,padding:16}}>
+
+      {/* 휴무 모드 (맨 위, 따로 저장) */}
+      <SH>🏖️ 휴무 모드</SH>
+      {(()=>{ const on=!!form.closedEnabled; const t=localDateStr(); const ci=closedInfo(form);
+        const st = !on ? {t:'꺼져 있어요 (평소처럼 운영)',c:'#888'} : (form.closedStart&&t<form.closedStart) ? {t:`${form.closedStart}부터 닫혀요`,c:'#e65100'} : (form.closedEnd&&t>form.closedEnd) ? {t:'기간이 끝나 다시 열렸어요',c:'#888'} : {t:`지금 닫혀 있어요${form.closedEnd?` (${form.closedEnd}까지, 다음 날 자동으로 열림)`:' (끌 때까지)'}`,c:'#c62828'};
+        const lab={fontSize:12,fontWeight:600,color:'#555',margin:'10px 0 4px'}; const inp={...S.input,marginBottom:0,width:'100%',boxSizing:'border-box',minWidth:0};
+        return (
+        <div style={{background:'#f3f7fc',border:'1.5px solid #cfe0f3',borderRadius:14,padding:14,marginBottom:20}}>
+          <div style={{fontSize:12,color:'#666',marginBottom:10,lineHeight:1.6}}>방학·시험 기간처럼 운영하지 않을 때 켜 두세요. 손님에게는 안내 화면만 보이고, 관리자는 안내 화면 구석의 ⚙️로 들어올 수 있어요.</div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'4px 0'}}><span style={{fontSize:13,fontWeight:700}}>휴무 모드 사용</span><Tog on={on} color={P} onChange={()=>setForm(p=>({...p,closedEnabled:!on}))} /></div>
+          <div style={{fontSize:12,fontWeight:700,color:st.c,margin:'4px 0 6px'}}>● {st.t}</div>
+          <div style={lab}>쉬는 이유</div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+            {Object.entries({winter:'☃️ 겨울방학',summer:'🏖️ 여름방학',exam:'📚 시험 기간',other:'🔧 임시 휴무'}).map(([k,l])=>{ const sel=(form.closedReason||'winter')===k; return <button key={k} onClick={()=>setForm(p=>({...p,closedReason:k}))} style={{padding:'8px 4px',border:`2px solid ${sel?P:'#e0e0e0'}`,borderRadius:10,background:sel?PLIGHT:'#fff',color:sel?P:'#555',fontSize:13,fontWeight:700,cursor:'pointer'}}>{l}</button>; })}
+          </div>
+          <div style={{display:'flex',gap:8}}>
+            <div style={{flex:1,minWidth:0}}><div style={lab}>닫는 날 (비우면 바로)</div><input type="date" value={form.closedStart||''} onChange={e=>setForm(p=>({...p,closedStart:e.target.value}))} style={inp} /></div>
+            <div style={{flex:1,minWidth:0}}><div style={lab}>이날까지 닫음</div><input type="date" value={form.closedEnd||''} onChange={e=>setForm(p=>({...p,closedEnd:e.target.value}))} style={inp} /></div>
+          </div>
+          <div style={lab}>다시 여는 날 안내 (선택)</div>
+          <input value={form.closedReopen||''} onChange={e=>setForm(p=>({...p,closedReopen:e.target.value}))} placeholder="예) 3월 4일" style={inp} />
+          <div style={lab}>안내 제목 (비우면 기본 문구)</div>
+          <input value={form.closedTitle||''} onChange={e=>setForm(p=>({...p,closedTitle:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).title} style={inp} />
+          <div style={lab}>안내 문구 (비우면 기본 문구)</div>
+          <textarea value={form.closedMessage||''} onChange={e=>setForm(p=>({...p,closedMessage:e.target.value}))} placeholder={(CLOSED_PRESETS[form.closedReason]||CLOSED_PRESETS.winter).message} rows={2} style={{...inp,resize:'vertical',fontFamily:'inherit'}} />
+          <div style={lab}>손님 화면 미리보기</div>
+          <div style={{height:300,borderRadius:14,overflow:'hidden',border:'1px solid #e0e0e0',display:'flex'}}><ClosedScreen info={ci} schoolName={form.school?.name||'Cafe Daun'} onAdmin={()=>{}} /></div>
+          <button onClick={saveClosed} style={{width:'100%',height:44,marginTop:12,borderRadius:22,border:'none',background:closedSaved?'#4caf50':P,color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer'}}>{closedSaved?'✅ 저장 완료':'🏖️ 휴무 설정 저장'}</button>
+          <div style={{fontSize:11,color:'#888',marginTop:6,textAlign:'center'}}>이 버튼은 휴무 설정만 저장해요 (다른 설정은 그대로)</div>
+        </div>
+      ); })()}
 
       {/* 크리스마스 에디션 (맨 위, 따로 저장) */}
       <SH>🎄 크리스마스 에디션</SH>
